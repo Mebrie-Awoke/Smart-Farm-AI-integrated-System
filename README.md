@@ -69,6 +69,10 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r backend/requirements.txt
+
+# Optional: load local settings from backend/.env
+# Windows PowerShell: Copy-Item backend/.env.example backend/.env
+# macOS / Linux: cp backend/.env.example backend/.env
 ```
 
 ## Run locally
@@ -82,7 +86,7 @@ python app.py
 
 Open http://127.0.0.1:5000.
 
-The backend resolves model and frontend paths relative to its own file, so it does not depend on the terminal's current directory. Optional environment variables are documented in `backend/.env.example`.
+The backend resolves model and frontend paths relative to its own file, so it does not depend on the terminal's current directory. Optional environment variables are documented in `backend/.env.example`. The backend and training scripts load `backend/.env` automatically when it exists; never commit real secrets or private local paths.
 
 ### Health endpoint
 

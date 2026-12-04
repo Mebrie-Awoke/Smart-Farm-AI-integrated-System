@@ -22,13 +22,16 @@ The Farm Assistant chat interface currently uses predefined keyword-based respon
 ```text
 Smart-Farm-AI-integrated-System/
 ├── backend/
-│   ├── app.py                         # Flask application and tabular endpoints
+│   ├── app.py                         # Flask app setup, artifact loading and page routes
 │   ├── routes/
-│   │   └── disease.py                 # Plant disease API blueprint
+│   │   ├── disease.py                 # Plant disease API blueprint
+│   │   └── tabular.py                 # Crop, fertilizer and yield prediction APIs
 │   ├── services/
 │   │   └── disease_service.py         # Image validation and model inference
 │   ├── tests/
-│   │   └── test_disease_service.py    # Disease inference unit tests
+│   │   ├── test_disease_service.py    # Disease inference unit tests
+│   │   ├── test_disease_route.py      # Disease API integration tests
+│   │   └── test_tabular_routes.py     # Tabular API tests
 │   ├── data/
 │   │   └── README.md                  # Dataset layout and evaluation guidance
 │   ├── train_models.py                # Tabular model training and evaluation

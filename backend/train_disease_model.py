@@ -150,26 +150,25 @@ def main():
     model.save(final_model_path)
     with (MODEL_DIR / "class_indices_v2.json").open("w", encoding="utf-8") as file:
         json.dump(train.class_indices, file, indent=2)
-    with (MODEL_DIR / "disease_model_metadata.json").open("w", encoding="utf-8") as file:
-        json.dump(
-            {
-                "model_name": "MobileNetV2 transfer-learning leaf classifier",
-                "model_version": "2.0",
-                "model_file": "disease_model_v2.keras",
-                "class_mapping_file": "class_indices_v2.json",
-                "preprocessing": "mobilenet_v2",
-                "input_size": list(IMAGE_SIZE),
-                "evaluation_split": "validation",
-                "validation_samples": int(len(actual)),
-                "metrics": {
-                    "accuracy": report["accuracy"],
-                    "macro_avg": report["macro avg"],
-                    "weighted_avg": report["weighted avg"],
-                },
-            },
-            file,
-            indent=2,
-        )
+    metadata = {
+        "model_name": "MobileNetV2 transfer-learning leaf classifier",
+        "model_version": "2.0",
+        "model_file": "disease_model_v2.keras",
+        "class_mapping_file": "class_indices_v2.json",
+        "preprocessing": "mobilenet_v2",
+        "input_size": list(IMAGE_SIZE),
+        "evaluation_split": "validation",
+        "validation_samples": int(len(actual)),
+        "metrics": {
+            "accuracy": report["accuracy"],
+            "macro_avg": report["macro avg"],
+            "weighted_avg": report["weighted avg"],
+        },
+    }
+    metadata_path = MODEL_DIR / "disease_model_metadata.json"
+    temporary_metadata_path = MODEL_DIR / "disease_model_metadata.json.tmp"
+    temporary_metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    temporary_metadata_path.replace(metadata_path)
     with (MODEL_DIR / "disease_validation_report.json").open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2)
     np.savetxt(MODEL_DIR / "disease_validation_confusion_matrix.csv", matrix, delimiter=",", fmt="%d")

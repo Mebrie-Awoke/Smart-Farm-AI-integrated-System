@@ -14,9 +14,7 @@ backend/data/crop_disease/
     └── class_name_2/
 ```
 
-Each class directory must contain images belonging to that class. Keep the
-validation split separate from training data. Do not use the test set to tune
-the model. Configure another location with the `SMARTFARM_DISEASE_DATA_DIR`
+Each class directory must contain images belonging to that class. Keep the validation split separate from training data. If you provide a Test folder, keep it untouched until training and model selection are complete. The training script evaluates it once after selecting the best checkpoint. Configure another location with the `SMARTFARM_DISEASE_DATA_DIR`
 environment variable.
 
 Before presenting model performance, evaluate on a separate, untouched test

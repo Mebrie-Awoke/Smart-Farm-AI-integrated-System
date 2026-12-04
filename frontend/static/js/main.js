@@ -340,7 +340,7 @@ async function predict(endpoint, formId, resultId) {
         } else if (endpoint === 'recommend-crop') {
             resultDiv.innerHTML = `Best Crop to Grow: <h3>${escapeHtml(result.prediction)}</h3>`;
         } else if (endpoint === 'yield') {
-            resultDiv.innerHTML = `Predicted Yield: <h3>${escapeHtml(result.prediction)} Kg/Ha</h3>`;
+            resultDiv.innerHTML = `Estimated Yield: <h3>${escapeHtml(result.prediction)}</h3><small>Units depend on the training dataset.</small>`;
         } else if (endpoint === 'disease') {
             const uncertain = result.prediction === 'Uncertain';
             resultDiv.innerHTML = `

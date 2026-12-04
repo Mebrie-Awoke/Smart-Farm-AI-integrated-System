@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import hmac
 import logging
 import math
 import os
@@ -125,6 +126,10 @@ def http_error(status: int, message: str, code: str):
     return HTTPException(status_code=status, detail={"error": message, "code": code})
 
 async def record_prediction(request: Request, kind: str, inputs: dict[str, Any], result: dict[str, Any]):
+    expected_key = os.getenv("HISTORY_API_KEY", "").strip()
+    provided_key = request.headers.get("X-History-Key", "")
+    if not expected_key or not hmac.compare_digest(provided_key, expected_key):
+        raise http_error(401, "A valid history access key is required.", "UNAUTHORIZED")
     collection = request.app.state.prediction_collection
     if collection is None:
         return
@@ -154,6 +159,7 @@ async def lifespan(app: FastAPI):
             database = client[os.getenv("MONGODB_DATABASE", "smart_farm_ai")]
             collection = database[os.getenv("MONGODB_PREDICTIONS_COLLECTION", "prediction_history")]
             app.state.mongo_client = client
+            await collection.create_index("created_at")
             app.state.prediction_collection = collection
             app.state.database_status = {"connected": True, "error": None}
         except Exception as exc:

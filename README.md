@@ -48,7 +48,7 @@ Open http://localhost:5173. Build production assets with `npm run build`.
 | POST | `/api/predict/fertilizer` | Fertilizer recommendation |
 | POST | `/api/predict/yield` | Yield estimation |
 | POST | `/api/predict/disease` | Leaf image screening (multipart field: `image`) |
-| GET | `/api/history` | Recent prediction history |
+| GET | `/api/history` | Recent prediction history (requires `X-History-Key`) |
 | GET | `/api/guide?crop=rice` | Crop cultivation guide |
 | GET | `/api/climate-data` | Historical climate aggregates |
 | GET | `/api/images/list` | Gallery images |
@@ -57,7 +57,7 @@ Open http://localhost:5173. Build production assets with `npm run build`.
 The existing prediction paths and successful response shapes are retained. Error responses use the established `error` and `code` fields.
 
 ## MongoDB and image privacy
-Prediction history stores prediction type, input values, result, and UTC timestamp. For disease screening it stores only `image_submitted: true` plus the result. Uploaded image bytes, filenames, and image URLs are never stored. If MongoDB is unavailable, inference can still succeed; history is reported as unavailable and write failures are logged.
+Prediction history stores prediction type, input values, result, and UTC timestamp. For disease screening it stores only `image_submitted: true` plus the result. Uploaded image bytes, filenames, and image URLs are never stored. The optional history-read endpoint requires the private `HISTORY_API_KEY` value in the `X-History-Key` header; do not expose this key in browser code. If MongoDB is unavailable, inference can still succeed; history is reported as unavailable and write failures are logged.
 
 ## Datasets and models
 Training datasets are not included and can be uploaded later under `backend/data/` following `backend/data/README.md`. Climate and training workflows requiring missing datasets will report clear availability errors. Existing model artifacts and disease preprocessing metadata are retained and loaded independently; a missing artifact disables only its corresponding feature.

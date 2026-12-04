@@ -1,292 +1,372 @@
-from flask import Flask, request, jsonify, render_template, send_from_directory 
-import pandas as pd
-import pickle
-import os
+"""FastAPI backend for Smart Farm AI."""
+from __future__ import annotations
+
+import asyncio
 import json
-from flask_cors import CORS
-from pathlib import Path
-from dotenv import load_dotenv
 import logging
-from routes.disease import disease_bp
-from routes.tabular import tabular_bp 
-        
-app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend")
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
-CORS(app)   
-# Resolve paths from this file, not the shell's current working directory.
+import math
+import os
+import pickle
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from motor.motor_asyncio import AsyncIOMotorClient
+from starlette.concurrency import run_in_threadpool
+
+from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease
+
 BACKEND_DIR = Path(__file__).resolve().parent
-load_dotenv(BACKEND_DIR / ".env")
 PROJECT_ROOT = BACKEND_DIR.parent
-BASE_DIR = str(BACKEND_DIR)
-MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", str(BACKEND_DIR))).resolve()
-IMAGE_DIR = PROJECT_ROOT / "frontend" / "Images"
-CLIMATE_DATA_PATH = Path(os.getenv(
+load_dotenv(BACKEND_DIR / ".env")
+
+def configured_path(name: str, default: Path) -> Path:
+    value = Path(os.getenv(name, str(default)))
+    return value.resolve() if value.is_absolute() else (BACKEND_DIR / value).resolve()
+
+MODEL_DIR = configured_path("SMARTFARM_MODEL_DIR", BACKEND_DIR)
+CLIMATE_DATA_PATH = configured_path(
     "SMARTFARM_CLIMATE_DATA",
-    str(BACKEND_DIR / "data" / "climate" / "climate_change_impact_on_agriculture_2024.csv")
-)).resolve()
-DATA_DIR = str(BACKEND_DIR / "data")
+    BACKEND_DIR / "data" / "climate" / "climate_change_impact_on_agriculture_2024.csv",
+)
+IMAGE_DIR = PROJECT_ROOT / "frontend" / "Images"
 
-# Load Models (Lazy loading or global)
-fertilizer_model = None
-yield_model = None
-crop_rec_model = None
-le_rec_crop = None
-disease_info = {}
-disease_model_keras = None 
-class_indices = {}  
-MODEL_STATUS = {}
-disease_preprocessing = "rescale_0_1"
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+logger = logging.getLogger("smartfarm")
 
+ARTIFACTS = {
+    "fertilizer": "fertilizer_model.pkl",
+    "yield": "yield_model.pkl",
+    "crop_recommendation": "crop_recommendation_model.pkl",
+    "soil_encoder": "le_soil.pkl",
+    "crop_encoder": "le_crop.pkl",
+    "recommendation_encoder": "le_rec_crop.pkl",
+}
 
-def load_models():
-    """Load model artifacts independently so one missing file doesn't disable all tools."""
-    global fertilizer_model, yield_model, crop_rec_model
-    global le_soil, le_crop, le_rec_crop, disease_info
-    global disease_model_keras, class_indices, disease_preprocessing
-
-    artifacts = {
-        "fertilizer": ("fertilizer_model.pkl", "fertilizer_model"),
-        "yield": ("yield_model.pkl", "yield_model"),
-        "crop_recommendation": ("crop_recommendation_model.pkl", "crop_rec_model"),
-        "soil_encoder": ("le_soil.pkl", "le_soil"),
-        "crop_encoder": ("le_crop.pkl", "le_crop"),
-        "recommendation_encoder": ("le_rec_crop.pkl", "le_rec_crop"),
-    }
-    namespace = globals()
-    for status_key, (filename, variable_name) in artifacts.items():
+def load_model_registry():
+    models: dict[str, Any] = {}
+    status: dict[str, dict[str, Any]] = {}
+    for key, filename in ARTIFACTS.items():
         try:
-            with (MODEL_DIR / filename).open("rb") as artifact:
-                namespace[variable_name] = pickle.load(artifact)
-            MODEL_STATUS[status_key] = {"available": True, "error": None}
+            with (MODEL_DIR / filename).open("rb") as file:
+                models[key] = pickle.load(file)
+            status[key] = {"available": True, "error": None}
         except Exception as exc:
-            namespace[variable_name] = None
-            MODEL_STATUS[status_key] = {"available": False, "error": type(exc).__name__}
-            logging.exception("Could not load model artifact %s", filename)
+            models[key] = None
+            status[key] = {"available": False, "error": type(exc).__name__}
+            logger.warning("Model artifact %s unavailable: %s", filename, type(exc).__name__)
 
     try:
-        with (MODEL_DIR / "disease_info.json").open("r", encoding="utf-8") as file:
-            disease_info = json.load(file)
-        MODEL_STATUS["disease_info"] = {"available": True, "error": None}
+        models["disease_info"] = json.loads((MODEL_DIR / "disease_info.json").read_text(encoding="utf-8"))
+        status["disease_info"] = {"available": True, "error": None}
     except Exception as exc:
-        disease_info = {}
-        MODEL_STATUS["disease_info"] = {"available": False, "error": type(exc).__name__}
-        logging.exception("Could not load disease information")
+        models["disease_info"] = {}
+        status["disease_info"] = {"available": False, "error": type(exc).__name__}
 
-    disease_model_keras = None
-    class_indices = {}
     try:
-        metadata_path = MODEL_DIR / "disease_model_metadata.json"
-        metadata = {}
-        if metadata_path.is_file():
-            with metadata_path.open("r", encoding="utf-8") as file:
-                metadata = json.load(file)
-        disease_preprocessing = metadata.get("preprocessing", "rescale_0_1")
-        model_filename = metadata.get("model_file", "disease_model.h5")
-        mapping_filename = metadata.get("class_mapping_file", "class_indices.json")
-        if Path(model_filename).name != model_filename or Path(mapping_filename).name != mapping_filename:
-            raise ValueError("Model metadata contains an invalid artifact filename.")
-        model_path = MODEL_DIR / model_filename
-        mapping_path = MODEL_DIR / mapping_filename
-        if not model_path.is_file():
-            raise FileNotFoundError(f"Missing configured model artifact: {model_filename}")
-        with mapping_path.open("r", encoding="utf-8") as file:
-            class_indices = {str(name): int(index) for name, index in json.load(file).items()}
-        if not class_indices:
-            raise ValueError("Disease class mapping is empty.")
-        mapped_indices = sorted(class_indices.values())
-        if mapped_indices != list(range(len(class_indices))):
-            raise ValueError("Disease class indices must be unique and contiguous from zero.")
+        metadata_file = MODEL_DIR / "disease_model_metadata.json"
+        metadata = json.loads(metadata_file.read_text(encoding="utf-8")) if metadata_file.is_file() else {}
+        model_name = metadata.get("model_file", "disease_model.h5")
+        classes_name = metadata.get("class_mapping_file", "class_indices.json")
+        if Path(model_name).name != model_name or Path(classes_name).name != classes_name:
+            raise ValueError("Unsafe model artifact filename in metadata.")
+        model_path, classes_path = MODEL_DIR / model_name, MODEL_DIR / classes_name
+        if not model_path.is_file() or not classes_path.is_file():
+            raise FileNotFoundError("Disease model or class mapping is missing.")
+        classes = {str(k): int(v) for k, v in json.loads(classes_path.read_text(encoding="utf-8")).items()}
+        if not classes or sorted(classes.values()) != list(range(len(classes))):
+            raise ValueError("Disease class indices must be unique and contiguous.")
         import tensorflow as tf
-        disease_model_keras = tf.keras.models.load_model(model_path, compile=False)
-        output_shape = disease_model_keras.output_shape
-        if isinstance(output_shape, list) or output_shape[-1] != len(class_indices):
-            raise ValueError("Disease model output does not match the configured class mapping.")
-        MODEL_STATUS["disease_detection"] = {
-            "available": True,
-            "error": None,
+        disease_model = tf.keras.models.load_model(model_path, compile=False)
+        output_shape = disease_model.output_shape
+        if isinstance(output_shape, list) or output_shape[-1] != len(classes):
+            raise ValueError("Disease model output does not match the class mapping.")
+        models["disease_model"] = disease_model
+        models["disease_classes"] = classes
+        models["disease_preprocessing"] = metadata.get("preprocessing", "rescale_0_1")
+        status["disease_detection"] = {
+            "available": True, "error": None,
             "version": metadata.get("model_version", "legacy"),
-            "preprocessing": disease_preprocessing,
+            "preprocessing": models["disease_preprocessing"],
         }
     except Exception as exc:
-        disease_model_keras = None
-        MODEL_STATUS["disease_detection"] = {"available": False, "error": type(exc).__name__}
-        logging.exception("Could not load plant disease model")
+        models["disease_model"] = None
+        models["disease_classes"] = {}
+        models["disease_preprocessing"] = "rescale_0_1"
+        status["disease_detection"] = {"available": False, "error": type(exc).__name__}
+        logger.warning("Disease model unavailable: %s", type(exc).__name__)
+    return models, status
 
+def payload_object(data: Any, required: list[str]) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ValueError("Request body must be a JSON object.")
+    missing = [key for key in required if key not in data or data[key] is None]
+    if missing:
+        raise ValueError("Missing required fields: " + ", ".join(missing))
+    return data
 
-@app.route("/api/health", methods=["GET"])
-def health_check():
-    return jsonify({
-        "status": "ready" if all(MODEL_STATUS.get(name, {}).get("available", False) for name in ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "disease_detection")) else "degraded",
-        "models": MODEL_STATUS,
-    })
-
-load_models()
-app.config.update({
-    "DISEASE_MODEL": disease_model_keras,
-    "DISEASE_CLASSES": class_indices,
-    "DISEASE_INFO": disease_info,
-    "DISEASE_PREPROCESSING": disease_preprocessing,
-    "FERTILIZER_MODEL": fertilizer_model,
-    "SOIL_ENCODER": le_soil,
-    "CROP_ENCODER": le_crop,
-    "YIELD_MODEL": yield_model,
-    "CROP_RECOMMENDATION_MODEL": crop_rec_model,
-    "RECOMMENDATION_ENCODER": le_rec_crop,
-})
-app.register_blueprint(disease_bp)
-app.register_blueprint(tabular_bp)
-
-
-@app.errorhandler(413)
-def request_too_large(_error):
-    return jsonify({
-        "error": "Request is too large. Maximum upload size is 8 MB.",
-        "code": "FILE_TOO_LARGE",
-    }), 413
-  
-@app.route('/')
-def home():
-    return render_template('index.html')
-
-@app.route('/fertilizer.html')
-def fertilizer_page():
-    return render_template('fertilizer.html')
-
-@app.route('/yield.html')
-def yield_page():
-    return render_template('yield.html')
-
-@app.route('/disease.html')
-def disease_page():
-    return render_template('disease.html')
-
-@app.route('/climate.html')
-def climate_page():
-    return render_template('climate.html')
-
-@app.route('/recommend.html')
-def recommend_page():
-    return render_template('crop_recommendation.html')
-
-@app.route('/api/chat', methods=['POST'])
-def chat():
+def number(data: dict[str, Any], field: str) -> float:
     try:
-        data = request.json
-        message = data.get('message', '').lower()
-        
-        response = ""
-        
-        # Simple Keyword Matching Logic
-        if 'hello' in message or 'hi' in message or 'hey' in message:
-            response = "Hello! I am your Smart Farm Assistant. How can I help you today?"
-        elif 'fertilizer' in message:
-            response = "For fertilizer recommendations, I need to know your soil nutrients (N, P, K). You can use our <a href='/fertilizer.html'>Fertilizer Tool</a>."
-        elif 'yield' in message:
-            response = "I can predict crop yield based on rainfall and soil quality. Check out the <a href='/yield.html'>Yield Prediction Tool</a>."
-        elif 'disease' in message or 'sick' in message:
-            response = "If your plants look sick, upload a photo in our <a href='/disease.html'>Disease Analysis Tool</a> to identify the issue."
-        elif 'climate' in message or 'weather' in message:
-            response = "Climate trends are vital! View historical data on our <a href='/climate.html'>Climate Dashboard</a>."
-        elif 'soil' in message:
-            response = "Soil health is key. Nitrogen, Phosphorus, and Potassium are the main nutrients we analyze."
-        elif 'how' in message or "what" in message and 'smart farm' in message:
-            response = "That is a great question! This website was developed for African farmers to increase crop productivity " \
-            "by providing comprehensive advice throughout the entire crop production cycle. For instance, farmers " \
-            "can receive crop recommendations based on suitable soil and climate conditions before planting. After " \
-            "planting, they can access fertilizer recommendations and perform disease tests to identify and prevent " \
-            "crop diseases before they cause significant damage."
-        
+        result = float(data[field])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"'{field}' must be a valid number.") from exc
+    if not math.isfinite(result):
+        raise ValueError(f"'{field}' must be a finite number.")
+    return result
+
+def http_error(status: int, message: str, code: str):
+    return HTTPException(status_code=status, detail={"error": message, "code": code})
+
+async def record_prediction(request: Request, kind: str, inputs: dict[str, Any], result: dict[str, Any]):
+    collection = request.app.state.prediction_collection
+    if collection is None:
+        return
+    try:
+        await collection.insert_one({
+            "type": kind,
+            "inputs": inputs,
+            "result": result,
+            "created_at": datetime.now(timezone.utc),
+        })
+    except Exception:
+        # Database availability must not alter a successful ML inference.
+        logger.exception("Could not persist %s prediction history", kind)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.models, app.state.model_status = await asyncio.to_thread(load_model_registry)
+    app.state.mongo_client = None
+    app.state.prediction_collection = None
+    app.state.database_status = {"connected": False, "error": "MONGODB_URI_NOT_CONFIGURED"}
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if uri and "<username>" not in uri and "<cluster-url>" not in uri:
+        client = None
+        try:
+            client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=int(os.getenv("MONGODB_SERVER_SELECTION_TIMEOUT_MS", "5000")))
+            await client.admin.command("ping")
+            database = client[os.getenv("MONGODB_DATABASE", "smart_farm_ai")]
+            collection = database[os.getenv("MONGODB_PREDICTIONS_COLLECTION", "prediction_history")]
+            app.state.mongo_client = client
+            app.state.prediction_collection = collection
+            app.state.database_status = {"connected": True, "error": None}
+        except Exception as exc:
+            if client is not None:
+                client.close()
+            app.state.database_status = {"connected": False, "error": type(exc).__name__}
+            logger.warning("MongoDB connection unavailable: %s", type(exc).__name__)
+    yield
+    if app.state.mongo_client is not None:
+        app.state.mongo_client.close()
+
+app = FastAPI(
+    title=os.getenv("APP_NAME", "Smart Farm AI"),
+    description="Agricultural prediction and crop information API.",
+    version="2.0.0",
+    lifespan=lifespan,
+)
+
+origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if v.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+@app.exception_handler(HTTPException)
+async def api_error_handler(request: Request, exc: HTTPException):
+    if isinstance(exc.detail, dict) and "error" in exc.detail:
+        return JSONResponse(status_code=exc.status_code, content=exc.detail, headers=exc.headers)
+    return JSONResponse(status_code=exc.status_code, content={"error": str(exc.detail), "code": "HTTP_ERROR"}, headers=exc.headers)
+
+@app.get("/api/health")
+async def health(request: Request):
+    status = request.app.state.model_status
+    needed = ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "disease_detection")
+    ready = all(status.get(key, {}).get("available", False) for key in needed)
+    return {"status": "ready" if ready else "degraded", "models": status, "database": request.app.state.database_status}
+
+@app.post("/api/predict/fertilizer")
+async def fertilizer(request: Request):
+    models = request.app.state.models
+    model, soil, crop = models.get("fertilizer"), models.get("soil_encoder"), models.get("crop_encoder")
+    if model is None or soil is None or crop is None:
+        raise http_error(503, "Fertilizer recommendation model is not available.", "MODEL_UNAVAILABLE")
+    try:
+        data = payload_object(await request.json(), ["temperature","humidity","moisture","soil_type","crop_type","nitrogen","potassium","phosphorous"])
+        features = [[number(data,"temperature"),number(data,"humidity"),number(data,"moisture"),soil.transform([str(data["soil_type"])])[0],crop.transform([str(data["crop_type"])])[0],number(data,"nitrogen"),number(data,"potassium"),number(data,"phosphorous")]]
+    except (ValueError, TypeError) as exc:
+        raise http_error(400, str(exc), "INVALID_INPUT")
+    try:
+        result = {"prediction": str((await run_in_threadpool(model.predict, features))[0])}
+        await record_prediction(request, "fertilizer", data, result)
+        return result
+    except Exception:
+        logger.exception("Fertilizer prediction failed")
+        raise http_error(500, "Fertilizer prediction failed.", "PREDICTION_FAILED")
+
+@app.post("/api/predict/yield")
+async def yield_prediction(request: Request):
+    model = request.app.state.models.get("yield")
+    if model is None:
+        raise http_error(503, "Yield prediction model is not available.", "MODEL_UNAVAILABLE")
+    try:
+        fields = ["rainfall","soil_quality","farm_size","sunlight","fertilizer_amount"]
+        data = payload_object(await request.json(), fields)
+        features = [[number(data, field) for field in fields]]
+    except (ValueError, TypeError) as exc:
+        raise http_error(400, str(exc), "INVALID_INPUT")
+    try:
+        prediction = float((await run_in_threadpool(model.predict, features))[0])
+        if not math.isfinite(prediction):
+            raise ValueError("Model returned a non-finite yield prediction.")
+        result = {"prediction": round(prediction, 2)}
+        await record_prediction(request, "yield", data, result)
+        return result
+    except Exception:
+        logger.exception("Yield prediction failed")
+        raise http_error(500, "Yield prediction failed.", "PREDICTION_FAILED")
+
+@app.post("/api/predict/recommend-crop")
+async def recommend_crop(request: Request):
+    models = request.app.state.models
+    model, encoder = models.get("crop_recommendation"), models.get("recommendation_encoder")
+    if model is None or encoder is None:
+        raise http_error(503, "Crop recommendation model is not available.", "MODEL_UNAVAILABLE")
+    try:
+        fields = ["N","P","K","ph","moisture","temperature","humidity","rainfall"]
+        data = payload_object(await request.json(), fields)
+        features = [[number(data, field) for field in fields]]
+    except (ValueError, TypeError) as exc:
+        raise http_error(400, str(exc), "INVALID_INPUT")
+    try:
+        index = (await run_in_threadpool(model.predict, features))[0]
+        result = {"prediction": str(encoder.inverse_transform([index])[0])}
+        await record_prediction(request, "recommend-crop", data, result)
+        return result
+    except Exception:
+        logger.exception("Crop recommendation failed")
+        raise http_error(500, "Crop recommendation failed.", "PREDICTION_FAILED")
+
+@app.post("/api/predict/disease")
+async def disease(request: Request, image: UploadFile | None = File(default=None)):
+    models = request.app.state.models
+    model = models.get("disease_model")
+    if model is None:
+        raise http_error(503, "Plant disease detection is unavailable because its trained model could not be loaded.", "MODEL_UNAVAILABLE")
+    try:
+        confidence = float(os.getenv("DISEASE_MIN_CONFIDENCE", "0.50"))
+        if not 0 <= confidence <= 1:
+            raise ValueError("DISEASE_MIN_CONFIDENCE must be between 0 and 1.")
+        # The service expects a synchronous file-like object with a filename.
+        uploaded = type("UploadedLeaf", (), {"filename": image.filename, "read": image.file.read})() if image else None
+        result = await run_in_threadpool(predict_leaf_disease, uploaded, model, models.get("disease_classes", {}), models.get("disease_info", {}), models.get("disease_preprocessing", "rescale_0_1"), confidence)
+        # Do not persist uploaded image bytes, filename, or URL.
+        await record_prediction(request, "disease", {"image_submitted": True}, result)
+        return result
+    except ImageValidationError as exc:
+        raise http_error(400, str(exc), "INVALID_IMAGE")
+    except DiseaseModelUnavailable as exc:
+        logger.exception("Disease inference unavailable")
+        raise http_error(503, str(exc), "MODEL_UNAVAILABLE")
+    except ValueError as exc:
+        raise http_error(500, str(exc), "CONFIGURATION_ERROR")
+    except Exception:
+        logger.exception("Unexpected disease prediction failure")
+        raise http_error(500, "The image could not be analyzed. Please try another clear leaf image.", "PREDICTION_FAILED")
+    finally:
+        if image is not None:
+            await image.close()
+
+@app.get("/api/history")
+async def history(request: Request, limit: int = 50):
+    collection = request.app.state.prediction_collection
+    if collection is None:
+        raise http_error(503, "Prediction history is unavailable because MongoDB is not connected.", "DATABASE_UNAVAILABLE")
+    limit = max(1, min(limit, 100))
+    items = await collection.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(length=limit)
+    for item in items:
+        if isinstance(item.get("created_at"), datetime):
+            item["created_at"] = item["created_at"].isoformat()
+    return {"items": items, "count": len(items)}
+
+@app.post("/api/chat")
+async def chat(request: Request):
+    try:
+        data = await request.json()
+        message = str(data.get("message", "")).lower()
+        if not message.strip():
+            raise ValueError("Message is required.")
+        if any(word in message for word in ("hello","hi","hey")):
+            answer = "Hello! I am your Smart Farm Assistant. How can I help you today?"
+        elif "fertilizer" in message:
+            answer = "For fertilizer recommendations, I need to know your soil nutrients (N, P, K). You can use our Fertilizer Tool."
+        elif "yield" in message:
+            answer = "I can predict crop yield based on rainfall and soil quality. Check out the Yield Prediction Tool."
+        elif "disease" in message or "sick" in message:
+            answer = "If your plants look sick, upload a photo in our Disease Analysis Tool to identify the issue."
+        elif "climate" in message or "weather" in message:
+            answer = "Climate trends are vital! View historical data on our Climate Dashboard."
+        elif "soil" in message:
+            answer = "Soil health is key. Nitrogen, Phosphorus, and Potassium are the main nutrients we analyze."
+        elif "smart farm" in message and ("how" in message or "what" in message):
+            answer = "Smart Farm helps farmers make data-informed decisions across crop selection, fertilizer planning, yield estimation, and initial plant-health screening."
         else:
-            response = "I'm still learning! Ask me about fertilizers, crop yield, plant diseases, or climate trends."
-            
-        return jsonify({'response': response})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 400
+            answer = "I'm still learning! Ask me about fertilizers, crop yield, plant diseases, or climate trends."
+        return {"response": answer}
+    except (ValueError, AttributeError) as exc:
+        raise http_error(400, str(exc), "INVALID_INPUT")
 
-@app.route('/api/climate-data', methods=['GET'])
-def get_climate_data():
+@app.get("/api/climate-data")
+async def climate_data():
+    if not CLIMATE_DATA_PATH.is_file():
+        raise http_error(503, "Climate dataset is not configured.", "DATASET_UNAVAILABLE")
     try:
-        if not CLIMATE_DATA_PATH.is_file():
-            return jsonify({"error": "Climate dataset is not configured.", "code": "DATASET_UNAVAILABLE"}), 503
-        df = pd.read_csv(CLIMATE_DATA_PATH)
-        # Aggregate data by Year for simple visualization
-        # Columns: Year, Average_Temperature_C, Total_Precipitation_mm, CO2_Emissions_MT
-        df_agg = df.groupby('Year')[['Average_Temperature_C', 'Total_Precipitation_mm', 'CO2_Emissions_MT']].mean().reset_index()
-        return jsonify(df_agg.to_dict(orient='records'))
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        frame = await run_in_threadpool(pd.read_csv, CLIMATE_DATA_PATH)
+        cols = ["Year","Average_Temperature_C","Total_Precipitation_mm","CO2_Emissions_MT"]
+        missing = [c for c in cols if c not in frame.columns]
+        if missing:
+            raise ValueError("Climate dataset is missing columns: " + ", ".join(missing))
+        grouped = frame.groupby("Year")[cols[1:]].mean().reset_index()
+        return grouped.replace({np.nan: None}).to_dict(orient="records")
+    except Exception:
+        logger.exception("Climate dataset could not be processed")
+        raise http_error(500, "Climate data could not be processed.", "DATASET_INVALID")
 
-@app.route('/api/images/list', methods=['GET'])
-def list_images():
-    """List all available images from the Images folder"""
+@app.get("/api/guide")
+async def crop_guide(crop: str = ""):
+    query = crop.lower().strip()
+    if not query:
+        raise http_error(400, "No crop specified", "INVALID_INPUT")
     try:
-        if not os.path.exists(IMAGE_DIR):
-            return jsonify({'images': [], 'error': 'Images directory not found'})
-        
-        image_extensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
-        images = []
-        for filename in os.listdir(IMAGE_DIR):
-            if any(filename.lower().endswith(ext) for ext in image_extensions):
-                images.append({
-                    'name': filename,
-                    'url': f'/api/images/{filename}'
-                })
-        return jsonify({'images': images})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        content = json.loads((BACKEND_DIR / "crop_data.json").read_text(encoding="utf-8"))
+    except Exception:
+        raise http_error(503, "Crop guide data is unavailable.", "DATASET_UNAVAILABLE")
+    if query in content:
+        return content[query]
+    for key, value in content.items():
+        if query in key or key in query:
+            return value
+    raise http_error(404, "Crop not found in database", "NOT_FOUND")
 
-@app.route('/api/images/<filename>')
-def serve_image(filename):
-    """Serve images from the Images folder"""
-    try:
-        # Security: prevent directory traversal
-        if '..' in filename or '/' in filename or '\\' in filename:
-            return jsonify({'error': 'Invalid filename'}), 400
-        
-        file_path = os.path.join(IMAGE_DIR, filename)
-        if not os.path.exists(file_path):
-            return jsonify({'error': f'Image not found: {filename}'}), 404
-        
-        return send_from_directory(IMAGE_DIR, filename)
-    except Exception as e:
-        print(f"Error serving image {filename}: {e}")
-        return jsonify({'error': str(e)}), 404
+@app.get("/api/images/list")
+async def list_images():
+    if not IMAGE_DIR.is_dir():
+        return {"images": [], "error": "Images directory not found"}
+    extensions = {".jpg",".jpeg",".png",".gif",".webp"}
+    return {"images":[{"name":p.name,"url":f"/api/images/{p.name}"} for p in sorted(IMAGE_DIR.iterdir()) if p.is_file() and p.suffix.lower() in extensions]}
 
-# Load Crop Data
-import json
-crop_data = {}
-try:
-    with open(os.path.join(os.path.dirname(__file__), "crop_data.json"), "r") as f:
-        crop_data = json.load(f)
-    print("Crop data loaded successfully.")
-except Exception as e:
-    print(f"Error loading crop data: {e}")
+@app.get("/api/images/{filename}")
+async def serve_image(filename: str):
+    if Path(filename).name != filename or filename in {".",".."} or "/" in filename or "\\" in filename:
+        raise http_error(400, "Invalid filename", "INVALID_FILENAME")
+    target = IMAGE_DIR / filename
+    if not target.is_file():
+        raise http_error(404, f"Image not found: {filename}", "NOT_FOUND")
+    return FileResponse(target)
 
-@app.route('/api/guide', methods=['GET'])
-def get_crop_guide():
-    try:
-        query = request.args.get('crop', '').lower().strip()
-        if not query:
-            return jsonify({'error': 'No crop specified'}), 400
-        
-        # Exact match or fuzzy search could be implemented here
-        # For now, let's try direct key access or partial match
-        
-        if query in crop_data:
-            return jsonify(crop_data[query])
-        
-        # Try to find a close match
-        for key in crop_data:
-            if query in key or key in query:
-                return jsonify(crop_data[key])
-                
-        return jsonify({'error': 'Crop not found in database'}), 404
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-if __name__ == '__main__':
-    app.run(
-        host=os.getenv("HOST", "127.0.0.1"),
-        port=int(os.getenv("PORT", "5000")),
-        debug=os.getenv("FLASK_DEBUG", "false").lower() in {"1", "true", "yes"},
-    )
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app:app", host=os.getenv("API_HOST","127.0.0.1"), port=int(os.getenv("API_PORT","8000")), reload=os.getenv("DEBUG","false").lower() in {"1","true","yes"})

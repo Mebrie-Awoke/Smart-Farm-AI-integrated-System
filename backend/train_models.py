@@ -8,6 +8,7 @@ import json
 import os
 import pickle
 from pathlib import Path
+from dotenv import load_dotenv
 
 import numpy as np
 import pandas as pd
@@ -25,6 +26,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
 BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv(BACKEND_DIR / ".env")
 DATA_DIR = Path(os.getenv("SMARTFARM_DATA_DIR", BACKEND_DIR / "data" / "raw"))
 MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", BACKEND_DIR))
 RANDOM_STATE = 42

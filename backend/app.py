@@ -98,7 +98,12 @@ def load_models():
         output_shape = disease_model_keras.output_shape
         if isinstance(output_shape, list) or output_shape[-1] != len(class_indices):
             raise ValueError("Disease model output does not match the configured class mapping.")
-        MODEL_STATUS["disease_detection"] = {\n            "available": True,\n            "error": None,\n            "version": metadata.get("model_version", "legacy"),\n            "preprocessing": disease_preprocessing,\n        }
+        MODEL_STATUS["disease_detection"] = {
+            "available": True,
+            "error": None,
+            "version": metadata.get("model_version", "legacy"),
+            "preprocessing": disease_preprocessing,
+        }
     except Exception as exc:
         disease_model_keras = None
         MODEL_STATUS["disease_detection"] = {"available": False, "error": type(exc).__name__}

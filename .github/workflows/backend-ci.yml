@@ -21,6 +21,6 @@ jobs:
         run: python -m pip install --upgrade pip Flask numpy Pillow
       - name: Compile backend modules
         run: python -m compileall -q backend
-      - name: Run disease service tests
+      - name: Run backend unit and route tests
         working-directory: backend
         run: python -m unittest discover -s tests -v

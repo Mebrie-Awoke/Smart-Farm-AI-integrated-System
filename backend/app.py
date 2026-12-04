@@ -126,10 +126,6 @@ def http_error(status: int, message: str, code: str):
     return HTTPException(status_code=status, detail={"error": message, "code": code})
 
 async def record_prediction(request: Request, kind: str, inputs: dict[str, Any], result: dict[str, Any]):
-    expected_key = os.getenv("HISTORY_API_KEY", "").strip()
-    provided_key = request.headers.get("X-History-Key", "")
-    if not expected_key or not hmac.compare_digest(provided_key, expected_key):
-        raise http_error(401, "A valid history access key is required.", "UNAUTHORIZED")
     collection = request.app.state.prediction_collection
     if collection is None:
         return
@@ -288,6 +284,10 @@ async def disease(request: Request, image: UploadFile | None = File(default=None
 
 @app.get("/api/history")
 async def history(request: Request, limit: int = 50):
+    expected_key = os.getenv("HISTORY_API_KEY", "").strip()
+    provided_key = request.headers.get("X-History-Key", "")
+    if not expected_key or not hmac.compare_digest(provided_key, expected_key):
+        raise http_error(401, "A valid history access key is required.", "UNAUTHORIZED")
     collection = request.app.state.prediction_collection
     if collection is None:
         raise http_error(503, "Prediction history is unavailable because MongoDB is not connected.", "DATABASE_UNAVAILABLE")

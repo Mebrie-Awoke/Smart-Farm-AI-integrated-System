@@ -47,7 +47,7 @@ def _read_leaf_image(uploaded_file: Any) -> np.ndarray:
                 raise ImageValidationError("Image dimensions cannot exceed 4096 pixels.")
             image = ImageOps.exif_transpose(source).convert("RGB")
             image = image.resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
-            return np.asarray(image, dtype=np.float32)
+            return np.array(image, dtype=np.float32, copy=True)
     except ImageValidationError:
         raise
     except (UnidentifiedImageError, OSError, ValueError) as exc:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 import numpy as np
 import tensorflow as tf
@@ -23,6 +24,7 @@ from tensorflow.keras.models import Model
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
 BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv(BACKEND_DIR / ".env")
 DATA_DIR = Path(os.getenv("SMARTFARM_DISEASE_DATA_DIR", BACKEND_DIR / "data" / "crop_disease"))
 MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", BACKEND_DIR))
 IMAGE_SIZE = (224, 224)

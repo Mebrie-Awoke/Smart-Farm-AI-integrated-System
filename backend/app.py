@@ -35,12 +35,7 @@ MODEL_STATUS = {}
 disease_preprocessing = "rescale_0_1"
 
 
-def @app.errorhandler(413)
-def request_too_large(_error):
-    return jsonify({"error": "Request is too large. Maximum upload size is 8 MB.", "code": "FILE_TOO_LARGE"}), 413
-
-
-load_models():
+def load_models():
     """Load model artifacts independently so one missing file doesn't disable all tools."""
     global fertilizer_model, yield_model, crop_rec_model
     global le_soil, le_crop, le_rec_crop, disease_info
@@ -62,7 +57,8 @@ load_models():
             MODEL_STATUS[status_key] = {"available": True, "error": None}
         except Exception as exc:
             namespace[variable_name] = None
-            MODEL_STATUS[status_key] = {"available": False, "error": type(exc).__name__}\n            logging.exception("Could not load model artifact %s", filename)
+            MODEL_STATUS[status_key] = {"available": False, "error": type(exc).__name__}
+            logging.exception("Could not load model artifact %s", filename)
 
     try:
         with (MODEL_DIR / "disease_info.json").open("r", encoding="utf-8") as file:
@@ -70,12 +66,15 @@ load_models():
         MODEL_STATUS["disease_info"] = {"available": True, "error": None}
     except Exception as exc:
         disease_info = {}
-        MODEL_STATUS["disease_info"] = {"available": False, "error": type(exc).__name__}\n        logging.exception("Could not load disease information")
+        MODEL_STATUS["disease_info"] = {"available": False, "error": type(exc).__name__}
+        logging.exception("Could not load disease information")
 
     disease_model_keras = None
     class_indices = {}
     try:
-        model_path = MODEL_DIR / "disease_model.keras"\n        if not model_path.is_file():\n            model_path = MODEL_DIR / "disease_model.h5"
+        model_path = MODEL_DIR / "disease_model.keras"
+        if not model_path.is_file():
+            model_path = MODEL_DIR / "disease_model.h5"
         mapping_path = MODEL_DIR / "class_indices.json"
         if not model_path.is_file():
             raise FileNotFoundError("Missing disease_model.h5")
@@ -95,7 +94,8 @@ load_models():
         MODEL_STATUS["disease_detection"] = {"available": True, "error": None}
     except Exception as exc:
         disease_model_keras = None
-        MODEL_STATUS["disease_detection"] = {"available": False, "error": type(exc).__name__}\n        logging.exception("Could not load plant disease model")
+        MODEL_STATUS["disease_detection"] = {"available": False, "error": type(exc).__name__}
+        logging.exception("Could not load plant disease model")
 
 
 @app.route("/api/health", methods=["GET"])
@@ -106,6 +106,14 @@ def health_check():
     })
 
 load_models()
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify({
+        "error": "Request is too large. Maximum upload size is 8 MB.",
+        "code": "FILE_TOO_LARGE",
+    }), 413
   
 @app.route('/')
 def home():

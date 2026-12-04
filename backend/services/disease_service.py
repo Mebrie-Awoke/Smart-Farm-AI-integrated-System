@@ -90,6 +90,10 @@ def predict_leaf_disease(
         )
     if not np.isfinite(probabilities).all():
         raise DiseaseModelUnavailable("The disease model returned invalid prediction values.")
+    if np.any(probabilities < 0.0) or np.any(probabilities > 1.0):
+        raise DiseaseModelUnavailable("The disease model returned values outside the probability range.")
+    if not np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-3):
+        raise DiseaseModelUnavailable("The disease model output is not a valid probability distribution.")
 
     class_names = {int(index): name for name, index in class_indices.items()}
     predicted_index = int(np.argmax(probabilities[0]))

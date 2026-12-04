@@ -7,7 +7,8 @@ from flask_cors import CORS
 from pathlib import Path
 from dotenv import load_dotenv
 import logging
-from routes.disease import disease_bp 
+from routes.disease import disease_bp
+from routes.tabular import tabular_bp 
         
 app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend")
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -125,8 +126,15 @@ app.config.update({
     "DISEASE_CLASSES": class_indices,
     "DISEASE_INFO": disease_info,
     "DISEASE_PREPROCESSING": disease_preprocessing,
+    "FERTILIZER_MODEL": fertilizer_model,
+    "SOIL_ENCODER": le_soil,
+    "CROP_ENCODER": le_crop,
+    "YIELD_MODEL": yield_model,
+    "CROP_RECOMMENDATION_MODEL": crop_rec_model,
+    "RECOMMENDATION_ENCODER": le_rec_crop,
 })
 app.register_blueprint(disease_bp)
+app.register_blueprint(tabular_bp)
 
 
 @app.errorhandler(413)
@@ -159,81 +167,6 @@ def climate_page():
 @app.route('/recommend.html')
 def recommend_page():
     return render_template('crop_recommendation.html')
-
-@app.route('/api/predict/fertilizer', methods=['POST'])
-def predict_fertilizer():
-    if fertilizer_model is None or le_soil is None or le_crop is None:
-        return jsonify({"error": "Fertilizer recommendation model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
-    try:  
-        data = request.json
-        # Input: Temparature, Humidity, Moisture, Soil Type, Crop Type, Nitrogen, Potassium, Phosphorous
-        
-        # Encode inputs
-        soil_enc = le_soil.transform([data['soil_type']])[0]
-        crop_enc = le_crop.transform([data['crop_type']])[0]
-        
-        features = [[
-            float(data['temperature']),
-            float(data['humidity']),
-            float(data['moisture']),
-            soil_enc,
-            crop_enc,
-            float(data['nitrogen']),
-            float(data['potassium']),
-            float(data['phosphorous']) 
-        ]]
-        
-        prediction = fertilizer_model.predict(features)[0]
-        return jsonify({'prediction': prediction})
-    except Exception as e:
-        # print error to console for debugging
-        print(e)
-        return jsonify({'error': str(e)}), 400
-
-@app.route('/api/predict/yield', methods=['POST'])
-def predict_yield():
-    if yield_model is None:
-        return jsonify({"error": "Yield prediction model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
-    try:
-        data = request.json
-        # Input: rainfall_mm, soil_quality_index, farm_size_hectares, sunlight_hours, fertilizer_kg
-        features = [[
-            float(data['rainfall']),
-            float(data['soil_quality']),
-            float(data['farm_size']),
-            float(data['sunlight']),
-            float(data['fertilizer_amount'])
-        ]]
-        
-        prediction = yield_model.predict(features)[0]
-        return jsonify({'prediction': round(prediction, 2)})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 400
-
-@app.route('/api/predict/recommend-crop', methods=['POST'])
-def predict_crop_recommendation():
-    if crop_rec_model is None or le_rec_crop is None:
-        return jsonify({"error": "Crop recommendation model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
-    try:
-        data = request.json
-        # Columns: N, P, K, Soil_pH, Soil_Moisture, Temperature, Humidity, Rainfall
-        features = [[
-            float(data['N']),
-            float(data['P']),
-            float(data['K']),
-            float(data['ph']),
-            float(data['moisture']),
-            float(data['temperature']),
-            float(data['humidity']),
-            float(data['rainfall'])
-        ]]
-        
-        pred_idx = crop_rec_model.predict(features)[0]
-        prediction = le_rec_crop.inverse_transform([pred_idx])[0]
-        return jsonify({'prediction': prediction})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 400
-
 
 @app.route('/api/chat', methods=['POST'])
 def chat():

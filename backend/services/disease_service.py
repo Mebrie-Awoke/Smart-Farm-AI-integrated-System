@@ -63,6 +63,8 @@ def predict_leaf_disease(
     minimum_confidence: float = 0.50,
 ) -> dict[str, Any]:
     """Run one image through the trained classifier and return safe guidance."""
+    if not 0.0 <= minimum_confidence <= 1.0:
+        raise ValueError("minimum_confidence must be between 0 and 1.")
     if model is None or not class_indices:
         raise DiseaseModelUnavailable("Plant disease detection model is not available.")
 

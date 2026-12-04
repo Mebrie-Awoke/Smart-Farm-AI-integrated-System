@@ -154,13 +154,14 @@ cd backend
 python train_disease_model.py
 ```
 
-The script uses transfer learning with a frozen ImageNet-pretrained MobileNetV2 backbone, data augmentation on training images, early stopping, learning-rate reduction, and best-checkpoint selection. It saves:
+The script uses transfer learning with a frozen ImageNet-pretrained MobileNetV2 backbone, data augmentation on training images, early stopping, learning-rate reduction, and best-checkpoint selection. If a separate `Test/` directory is supplied with the same class folders, it is evaluated once after model selection. It saves:
 
 - `disease_model_v2.keras`
 - `class_indices.json`
 - `disease_model_metadata.json`
 - `disease_validation_report.json`
 - `disease_validation_confusion_matrix.csv`
+- `disease_test_report.json` and `disease_test_confusion_matrix.csv` when a separate Test split is supplied
 
 The generated metrics describe the validation split. For an honest final performance claim, create a separate untouched test set and evaluate it once after model selection.
 

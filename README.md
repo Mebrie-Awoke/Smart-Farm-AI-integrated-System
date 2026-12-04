@@ -108,7 +108,7 @@ The API never substitutes a random class when the model is unavailable.
 
 The currently committed legacy `disease_model.h5` was trained with pixel scaling to [0, 1], so `disease_model_metadata.json` preserves that preprocessing for compatibility.
 
-The updated training pipeline uses `tf.keras.applications.mobilenet_v2.preprocess_input`, which scales pixels to [-1, 1]. It saves a new `disease_model_v2.keras` and updates the metadata. The API prefers the new `.keras` model when present and otherwise uses the legacy `.h5` model.
+The updated training pipeline uses `tf.keras.applications.mobilenet_v2.preprocess_input`, which scales pixels to [-1, 1]. It saves a new `disease_model_v2.keras` and updates the metadata. The API loads the exact model and class-mapping filenames recorded together in `disease_model_metadata.json`. The committed metadata points to the legacy `.h5` model until a new training run writes the version 2 artifacts.
 
 Do not change preprocessing for an existing trained model without retraining or confirming how that model was trained.
 

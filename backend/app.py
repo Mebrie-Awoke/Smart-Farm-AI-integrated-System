@@ -8,7 +8,8 @@ from pathlib import Path
 import logging
 from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease 
         
-app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend") 
+app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend")
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 CORS(app)   
 # Resolve paths from this file, not the shell's current working directory.
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -34,7 +35,12 @@ MODEL_STATUS = {}
 disease_preprocessing = "rescale_0_1"
 
 
-def load_models():
+def @app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify({"error": "Request is too large. Maximum upload size is 8 MB.", "code": "FILE_TOO_LARGE"}), 413
+
+
+load_models():
     """Load model artifacts independently so one missing file doesn't disable all tools."""
     global fertilizer_model, yield_model, crop_rec_model
     global le_soil, le_crop, le_rec_crop, disease_info
@@ -56,7 +62,7 @@ def load_models():
             MODEL_STATUS[status_key] = {"available": True, "error": None}
         except Exception as exc:
             namespace[variable_name] = None
-            MODEL_STATUS[status_key] = {"available": False, "error": str(exc)}
+            MODEL_STATUS[status_key] = {"available": False, "error": type(exc).__name__}\n            logging.exception("Could not load model artifact %s", filename)
 
     try:
         with (MODEL_DIR / "disease_info.json").open("r", encoding="utf-8") as file:
@@ -64,12 +70,12 @@ def load_models():
         MODEL_STATUS["disease_info"] = {"available": True, "error": None}
     except Exception as exc:
         disease_info = {}
-        MODEL_STATUS["disease_info"] = {"available": False, "error": str(exc)}
+        MODEL_STATUS["disease_info"] = {"available": False, "error": type(exc).__name__}\n        logging.exception("Could not load disease information")
 
     disease_model_keras = None
     class_indices = {}
     try:
-        model_path = MODEL_DIR / "disease_model.h5"
+        model_path = MODEL_DIR / "disease_model.keras"\n        if not model_path.is_file():\n            model_path = MODEL_DIR / "disease_model.h5"
         mapping_path = MODEL_DIR / "class_indices.json"
         if not model_path.is_file():
             raise FileNotFoundError("Missing disease_model.h5")
@@ -89,7 +95,7 @@ def load_models():
         MODEL_STATUS["disease_detection"] = {"available": True, "error": None}
     except Exception as exc:
         disease_model_keras = None
-        MODEL_STATUS["disease_detection"] = {"available": False, "error": str(exc)}
+        MODEL_STATUS["disease_detection"] = {"available": False, "error": type(exc).__name__}\n        logging.exception("Could not load plant disease model")
 
 
 @app.route("/api/health", methods=["GET"])
@@ -127,6 +133,8 @@ def recommend_page():
 
 @app.route('/api/predict/fertilizer', methods=['POST'])
 def predict_fertilizer():
+    if fertilizer_model is None or le_soil is None or le_crop is None:
+        return jsonify({"error": "Fertilizer recommendation model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
     try:  
         data = request.json
         # Input: Temparature, Humidity, Moisture, Soil Type, Crop Type, Nitrogen, Potassium, Phosphorous
@@ -155,6 +163,8 @@ def predict_fertilizer():
 
 @app.route('/api/predict/yield', methods=['POST'])
 def predict_yield():
+    if yield_model is None:
+        return jsonify({"error": "Yield prediction model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
     try:
         data = request.json
         # Input: rainfall_mm, soil_quality_index, farm_size_hectares, sunlight_hours, fertilizer_kg
@@ -173,6 +183,8 @@ def predict_yield():
 
 @app.route('/api/predict/recommend-crop', methods=['POST'])
 def predict_crop_recommendation():
+    if crop_rec_model is None or le_rec_crop is None:
+        return jsonify({"error": "Crop recommendation model is not available.", "code": "MODEL_UNAVAILABLE"}), 503
     try:
         data = request.json
         # Columns: N, P, K, Soil_pH, Soil_Moisture, Temperature, Humidity, Rainfall

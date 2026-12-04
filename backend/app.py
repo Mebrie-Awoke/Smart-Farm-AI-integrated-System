@@ -6,7 +6,7 @@ import json
 from flask_cors import CORS
 from pathlib import Path
 import logging
-from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease 
+from routes.disease import disease_bp 
         
 app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend")
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -106,6 +106,13 @@ def health_check():
     })
 
 load_models()
+app.config.update({
+    "DISEASE_MODEL": disease_model_keras,
+    "DISEASE_CLASSES": class_indices,
+    "DISEASE_INFO": disease_info,
+    "DISEASE_PREPROCESSING": disease_preprocessing,
+})
+app.register_blueprint(disease_bp)
 
 
 @app.errorhandler(413)
@@ -213,37 +220,6 @@ def predict_crop_recommendation():
     except Exception as e:
         return jsonify({'error': str(e)}), 400
 
-@app.route('/api/predict/disease', methods=['POST'])
-def predict_disease():
-    if disease_model_keras is None:
-        return jsonify({
-            "error": "Plant disease detection is unavailable because its trained model could not be loaded.",
-            "code": "MODEL_UNAVAILABLE",
-        }), 503
-    try:
-        minimum_confidence = float(os.getenv("DISEASE_MIN_CONFIDENCE", "0.50"))
-        if not 0.0 <= minimum_confidence <= 1.0:
-            return jsonify({"error": "DISEASE_MIN_CONFIDENCE must be between 0 and 1."}), 500
-        result = predict_leaf_disease(
-            request.files.get("image"),
-            disease_model_keras,
-            class_indices,
-            disease_info,
-            preprocessing=disease_preprocessing,
-            minimum_confidence=minimum_confidence,
-        )
-        return jsonify(result)
-    except ImageValidationError as exc:
-        return jsonify({"error": str(exc), "code": "INVALID_IMAGE"}), 400
-    except DiseaseModelUnavailable as exc:
-        logging.exception("Disease model is unavailable")
-        return jsonify({"error": str(exc), "code": "MODEL_UNAVAILABLE"}), 503
-    except Exception:
-        logging.exception("Unexpected disease prediction failure")
-        return jsonify({
-            "error": "The image could not be analyzed. Please try another clear leaf image.",
-            "code": "PREDICTION_FAILED",
-        }), 500
 
 @app.route('/api/chat', methods=['POST'])
 def chat():

@@ -94,6 +94,7 @@ def build_model(number_of_classes: int) -> Model:
 
 def main():
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    tf.keras.utils.set_random_seed(SEED)
     train, validation = build_generators()
     model = build_model(train.num_classes)
 

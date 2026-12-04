@@ -14,3 +14,4 @@ backend/data/climate/
 
 # Intermediate training checkpoint
 backend/disease_model_best.keras
+\n# Frontend build output\nfrontend/dist/\nfrontend/.vite/\n

@@ -12,7 +12,7 @@ class SmartFarmApiTests(unittest.TestCase):
             "disease_model": None, "disease_classes": {}, "disease_info": {},
             "disease_preprocessing": "rescale_0_1",
         }
-        self.patcher = patch.object(smartfarm, "load_model_registry", return_value=(models, {}))
+        self.models = models\n        self.patcher = patch.object(smartfarm, "load_model_registry", return_value=(models, {}))
         self.patcher.start()
         self.context = TestClient(smartfarm.app)
         self.client = self.context.__enter__()

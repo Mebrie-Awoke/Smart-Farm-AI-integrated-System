@@ -180,12 +180,12 @@ body {
     background-repeat: no-repeat;
     opacity: 0;
     transition: opacity 3s ease-in-out;
-    z-index: -2;
+    z-index: 0;
 }
 
 .bg-carousel-item.active {
     opacity: 1;
-    z-index: -2;
+    z-index: 0;
     filter: none;
     /* Ensure no blur */
 }

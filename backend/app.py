@@ -5,6 +5,7 @@ import os
 import json
 from flask_cors import CORS
 from pathlib import Path
+from dotenv import load_dotenv
 import logging
 from routes.disease import disease_bp 
         
@@ -13,6 +14,7 @@ app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 CORS(app)   
 # Resolve paths from this file, not the shell's current working directory.
 BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv(BACKEND_DIR / ".env")
 PROJECT_ROOT = BACKEND_DIR.parent
 BASE_DIR = str(BACKEND_DIR)
 MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", str(BACKEND_DIR))).resolve()

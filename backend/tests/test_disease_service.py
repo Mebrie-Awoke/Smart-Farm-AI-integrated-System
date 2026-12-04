@@ -74,6 +74,30 @@ class DiseaseServiceTests(unittest.TestCase):
                 self.info,
             )
 
+    def test_rejects_oversized_image(self):
+        oversized = FakeUpload(b"x" * (8 * 1024 * 1024 + 1))
+        with self.assertRaises(ImageValidationError):
+            predict_leaf_disease(oversized, FakeModel([0.1, 0.9]), self.classes, self.info)
+
+    def test_rejects_model_class_count_mismatch(self):
+        with self.assertRaises(DiseaseModelUnavailable):
+            predict_leaf_disease(
+                FakeUpload(make_image()),
+                FakeModel([1.0]),
+                self.classes,
+                self.info,
+            )
+
+    def test_rejects_invalid_confidence_threshold(self):
+        with self.assertRaises(ValueError):
+            predict_leaf_disease(
+                FakeUpload(make_image()),
+                FakeModel([0.1, 0.9]),
+                self.classes,
+                self.info,
+                minimum_confidence=1.5,
+            )
+
     def test_rejects_missing_model(self):
         with self.assertRaises(DiseaseModelUnavailable):
             predict_leaf_disease(FakeUpload(make_image()), None, self.classes, self.info)

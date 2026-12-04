@@ -1,336 +1,209 @@
-# 🌾 Smart Farm AI Integrated System
-A comprehensive AI-powered agricultural intelligence platform designed to help farmers make data-driven decisions for optimal crop production. This system leverages machine learning and deep learning models to provide intelligent recommendations for crop selection, fertilizer usage, yield prediction, and crop disease detection.
- 
-## 🌟 Features  
- 
-### 1. **Crop Recommendation System**
-   - Recommends the best crop to plant based on:
-     - Soil properties (Nitrogen, Phosphorus, Potassium levels)
-     - Soil pH and moisture content
-     - Climate conditions (Temperature, Humidity, Rainfall)
-   - Uses machine learning classification models for accurate predictions
+# SmartFarm AI
 
-### 2. **Fertilizer Recommendation**
-   - Provides personalized fertilizer recommendations based on:
-     - Current soil composition (N, P, K levels)
-     - Soil type classification
-     - Crop type being cultivated
-     - Environmental conditions (Temperature, Humidity, Moisture)
-   - Helps optimize nutrient usage and reduce waste
+SmartFarm is an agricultural decision-support prototype that combines tabular machine learning and image classification. It is designed to explore how data-driven tools can support crop selection, fertilizer planning, yield estimation, and initial plant-health screening.
 
-### 3. **Crop Yield Prediction**
-   - Predicts potential crop yield considering:
-     - Rainfall patterns
-     - Soil quality index
-     - Farm size
-     - Sunlight hours 
-     - Fertilizer application amount
-   - Assists in production planning and resource allocation
+The project is a prototype, not a substitute for agronomists or agricultural extension services. Predictions depend on the quality and representativeness of the training data.
 
-### 4. **Disease Detection & Identification**
-   - CNN-based deep learning model for plant disease detection
-   - Analyzes crop leaf images to identify diseases
-   - Provides:
-     - Disease classification with confidence score
-     - Disease description and information
-     - Treatment and prevention recommendations
+## Core capabilities
 
-### 5. **Crop Cultivation Guide**  
-   - Searchable database of crop information
-   - Detailed cultivation tips and best practices
-   - Climate and soil requirements for different crops
+| Capability | Model / method | Inputs | Output |
+|---|---|---|---|
+| Crop recommendation | Random Forest classifier | N, P, K, soil pH/moisture, temperature, humidity, rainfall | Suggested crop class |
+| Fertilizer recommendation | Random Forest classifier | Soil type, crop type, NPK, temperature, humidity, moisture | Fertilizer class |
+| Yield estimation | Random Forest regressor | Rainfall, soil quality, farm size, sunlight, fertilizer amount | Estimated yield |
+| Plant disease screening | MobileNetV2 transfer-learning classifier | Leaf image | Predicted class and confidence |
+| Crop guide | Curated JSON reference data | Crop name | Cultivation information |
+| Climate dashboard | Historical CSV aggregation | Local climate dataset | Yearly averages |
 
-### 6. **Climate Information**
-   - Real-time and historical climate data
-   - Weather patterns and seasonal insights
-   - Climate impact on agricultural decisions
+The Farm Assistant chat interface currently uses predefined keyword-based responses. It is not an LLM or a trained conversational model.
 
-## 📋 Project Structure
+## Architecture
 
-```
+```text
 Smart-Farm-AI-integrated-System/
 ├── backend/
-│   ├── app.py                           # Flask application with API endpoints
-│   ├── requirements.txt                 # Python dependencies
-│   ├── train_models.py                  # Model training scripts
-│   ├── train_disease_model.py          # CNN model training for disease detection
-│   ├── fertilizer_model.pkl            # Trained fertilizer recommendation model
-│   ├── yield_model.pkl                 # Trained yield prediction model
-│   ├── crop_recommendation_model.pkl   # Trained crop recommendation model
-│   ├── disease_model.h5                # Trained CNN model for disease detection
-│   ├── class_indices.json              # Disease class mapping
-│   ├── disease_info.json               # Disease information database
-│   ├── crop_data.json                  # Crop data reference
-│   └── le_*.pkl                        # Label encoders for categorical features
+│   ├── app.py                         # Flask application and tabular endpoints
+│   ├── routes/
+│   │   └── disease.py                 # Plant disease API blueprint
+│   ├── services/
+│   │   └── disease_service.py         # Image validation and model inference
+│   ├── tests/
+│   │   └── test_disease_service.py    # Disease inference unit tests
+│   ├── data/
+│   │   └── README.md                  # Dataset layout and evaluation guidance
+│   ├── train_models.py                # Tabular model training and evaluation
+│   ├── train_disease_model.py          # CNN transfer-learning training
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── model artifacts (*.pkl, *.h5, *.keras, *.json)
 ├── frontend/
-│   ├── index.html                      # Home page
-│   ├── crop_recommendation.html        # Crop recommendation interface
-│   ├── fertilizer.html                 # Fertilizer recommendation interface
-│   ├── yield.html                      # Yield prediction interface
-│   ├── disease.html                    # Disease detection interface
-│   ├── climate.html                    # Climate information page
-│   ├── crop_guide.html                 # Crop cultivation guide
-│   ├── Images/                         # Image storage for disease detection
+│   ├── index.html
+│   ├── crop_recommendation.html
+│   ├── fertilizer.html
+│   ├── yield.html
+│   ├── disease.html
+│   ├── climate.html
+│   ├── crop_guide.html
+│   ├── Images/
 │   └── static/
-│       ├── css/
-│       │   └── style.css               # Styling
-│       └── js/
-│           └── main.js                 # Frontend functionality
-└── README.md                           # Project documentation
+│       ├── css/style.css
+│       └── js/main.js
+└── README.md
 ```
 
-## 🛠️ Requirements
+## Requirements
 
-- **Python 3.7+**
-- **Flask** - Web framework for backend
-- **TensorFlow/Keras** - Deep learning framework for disease detection
-- **scikit-learn** - Machine learning library
-- **pandas** - Data manipulation
-- **NumPy** - Numerical computing
-- **Pillow** - Image processing
-- **flask-cors** - Cross-Origin Resource Sharing support
+- Python 3.10–3.12 recommended
+- pip
+- TensorFlow-compatible environment for plant disease inference and training
 
-## 📦 Installation
+Install dependencies from the repository root:
 
-### Prerequisites
-- Python 3.7 or higher
-- pip package manager
-
-### Step 1: Clone the Repository
 ```bash
-git clone https://github.com/yourusername/Smart-Farm-AI-integrated-System.git
-cd Smart-Farm-AI-integrated-System
-```
+python -m venv .venv
 
-### Step 2: Create a Virtual Environment (Recommended)
-```bash
-# On Windows
-python -m venv venv
-venv\Scripts\activate
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 
-# On macOS/Linux
-python3 -m venv venv
-source venv/bin/activate
-```
+# macOS / Linux
+source .venv/bin/activate
 
-### Step 3: Install Dependencies
-```bash
 pip install -r backend/requirements.txt
 ```
 
-### Step 4: Prepare Models and Data
-Ensure the following files are present in the `backend/` directory:
-- Pre-trained model pickle files (`.pkl`)
-- Disease detection model (`disease_model.h5`)
-- Class indices and disease information JSON files
-- Label encoders for categorical features
+## Run locally
 
-### Step 5: Run the Application
+From the repository root:
+
 ```bash
 cd backend
 python app.py
 ```
 
-The application will start on `http://localhost:5000`
+Open http://127.0.0.1:5000.
 
-## 🚀 Usage
+The backend resolves model and frontend paths relative to its own file, so it does not depend on the terminal's current directory. Optional environment variables are documented in `backend/.env.example`.
 
-### Accessing the Web Interface
-1. Open your browser and navigate to `http://localhost:5000`
-2. Use the navigation menu to access different features:
-   - **Recommend Crop** - Get crop recommendations
-   - **Fertilizer** - Get fertilizer recommendations
-   - **Crop Yield** - Predict crop yield
-   - **Disease** - Detect crop diseases from images
-   - **Climate** - View climate information
+### Health endpoint
 
-### API Endpoints
-
-#### 1. Crop Recommendation
-```
-POST /api/predict/recommend-crop
-Content-Type: application/json
-
-{
-  "N": 90,
-  "P": 42,
-  "K": 43,
-  "ph": 6.5,
-  "moisture": 80.5,
-  "temperature": 21.5,
-  "humidity": 82.0,
-  "rainfall": 202.5
-}
-```
-**Response:**
-```json
-{
-  "prediction": "Rice"
-}
+```http
+GET /api/health
 ```
 
-#### 2. Fertilizer Recommendation
-```
-POST /api/predict/fertilizer
-Content-Type: application/json
+Returns the availability of each loaded model. A missing artifact is reported as unavailable; it does not silently produce a fabricated prediction.
 
-{
-  "temperature": 25.5,
-  "humidity": 70.0,
-  "moisture": 60.0,
-  "soil_type": "Loamy",
-  "crop_type": "Rice",
-  "nitrogen": 90,
-  "potassium": 42,
-  "phosphorous": 43
-}
-```
-**Response:**
-```json
-{
-  "prediction": "10-26-26 (NPK Ratio)"
-}
-```
+## Disease detection workflow
 
-#### 3. Yield Prediction
-```
-POST /api/predict/yield
-Content-Type: application/json
+1. The user uploads a leaf image.
+2. The API checks that the file is present, decodable, within the upload limit, and within supported dimensions.
+3. The image is converted to RGB and resized to 224 × 224.
+4. The configured preprocessing is applied.
+5. MobileNetV2 produces class probabilities.
+6. The highest-probability class and confidence are returned with reference information.
+7. Low-confidence predictions are returned as **Uncertain**, with a recommendation to submit a clearer image and seek expert review.
 
-{
-  "rainfall": 202.5,
-  "soil_quality": 7.5,
-  "farm_size": 5.0,
-  "sunlight": 8.5,
-  "fertilizer_amount": 100.0
-}
-```
-**Response:**
-```json
-{
-  "prediction": 8.75
-}
-```
+The API never substitutes a random class when the model is unavailable.
 
-#### 4. Disease Detection
-```
-POST /api/predict/disease
-Content-Type: multipart/form-data
+### Model preprocessing compatibility
 
-file: <image_file>
-```
-**Response:**
-```json
-{
-  "prediction": "Leaf Rust",
-  "confidence": 95.3,
-  "message": "AI Analysis (CNN Model)",
-  "disease_info": {
-    "description": "...",
-    "treatment": "...",
-    "prevention": "..."
-  }
-}
-```
+The currently committed legacy `disease_model.h5` was trained with pixel scaling to [0, 1], so `disease_model_metadata.json` preserves that preprocessing for compatibility.
 
-## 📊 Model Details
+The updated training pipeline uses `tf.keras.applications.mobilenet_v2.preprocess_input`, which scales pixels to [-1, 1]. It saves a new `disease_model.keras` and updates the metadata. The API prefers the new `.keras` model when present and otherwise uses the legacy `.h5` model.
 
-### Crop Recommendation Model
-- **Type:** Classification (Random Forest/SVM)
-- **Input Features:** 8 (N, P, K, pH, Moisture, Temperature, Humidity, Rainfall)
-- **Output:** Recommended crop name
+Do not change preprocessing for an existing trained model without retraining or confirming how that model was trained.
 
-### Fertilizer Recommendation Model
-- **Type:** Classification
-- **Input Features:** 8 (Temperature, Humidity, Moisture, Soil Type, Crop Type, N, K, P)
-- **Output:** Fertilizer NPK ratio
+## Training
 
-### Yield Prediction Model
-- **Type:** Regression
-- **Input Features:** 5 (Rainfall, Soil Quality, Farm Size, Sunlight, Fertilizer Amount)
-- **Output:** Predicted yield (in appropriate units)
+Training datasets are not included in this repository. See [backend/data/README.md](backend/data/README.md) for the expected folder layout.
 
-### Disease Detection Model
-- **Type:** Convolutional Neural Network (CNN)
-- **Architecture:** Deep learning model trained on plant disease images
-- **Input:** Plant leaf images (224x224 pixels)
-- **Output:** Disease classification with confidence score
+### Train tabular models
 
-## 🔧 Training Models
+Expected files under `backend/data/raw/`:
 
-To retrain the models with new data:
+- `Soil/data_core.csv`
+- `Crop Recommendation/crop_remmendation_dataset.csv`
+- `Crop Recommendation/crop_yield_data.csv`
+
+Run:
 
 ```bash
 cd backend
-python train_models.py          # Train crop, fertilizer, and yield models
-python train_disease_model.py   # Train disease detection CNN model
+python train_models.py
 ```
 
-Ensure your training data is properly formatted and available in the expected locations.
+The script saves model artifacts and `tabular_model_metrics.json`. It reports classification accuracy, macro/weighted precision-recall-F1 summaries, confusion matrices, and regression MAE/RMSE/R². These metrics are only meaningful when the underlying dataset and split are representative.
 
-## 📱 Frontend Features
+### Train the disease model
 
-- **Responsive Design:** Works on desktop, tablet, and mobile devices
-- **Interactive UI:** User-friendly forms and real-time feedback
-- **Image Upload:** Drag-and-drop interface for disease detection
-- **Result Visualization:** Clear presentation of predictions and recommendations
-- **Navigation:** Intuitive menu for accessing different features
+Prepare:
 
-## 🐛 Troubleshooting
+```text
+backend/data/crop_disease/
+├── Train/
+│   ├── class_a/
+│   └── class_b/
+└── Validation/
+    ├── class_a/
+    └── class_b/
+```
 
-### Issue: Models not loading
-- **Solution:** Ensure all `.pkl` and `.h5` files are in the `backend/` directory
-- Verify that file paths in `app.py` match your project structure
+Run:
 
-### Issue: Image upload not working
-- **Solution:** Create an `Images/` directory in the project root
-- Ensure proper permissions for file upload
+```bash
+cd backend
+python train_disease_model.py
+```
 
-### Issue: CORS errors
-- **Solution:** CORS is already enabled in the Flask app
-- Check that `flask-cors` is installed and imported
+The script uses transfer learning with a frozen ImageNet-pretrained MobileNetV2 backbone, data augmentation on training images, early stopping, learning-rate reduction, and best-checkpoint selection. It saves:
 
-### Issue: Port 5000 already in use
-- **Solution:** Use a different port by modifying `app.run(port=5001)`
+- `disease_model.keras`
+- `class_indices.json`
+- `disease_model_metadata.json`
+- `disease_validation_report.json`
+- `disease_validation_confusion_matrix.csv`
 
-## 📈 Future Enhancements
+The generated metrics describe the validation split. For an honest final performance claim, create a separate untouched test set and evaluate it once after model selection.
 
-- [ ] Multi-language support
-- [ ] Mobile application (iOS/Android)
-- [ ] Real-time weather API integration
-- [ ] Soil sensor data integration
-- [ ] IoT device compatibility
-- [ ] Predictive analytics and forecasting
-- [ ] User authentication and profiles
-- [ ] Historical data tracking and analytics
-- [ ] Community forum for farmers
-- [ ] Market price predictions
+### Run tests
 
-## 🤝 Contributing
+From the repository root:
 
-Contributions are welcome! Please follow these steps:
+```bash
+python -m unittest discover -s backend/tests -v
+```
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+## API endpoints
 
-## 📝 License
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Model readiness |
+| POST | `/api/predict/recommend-crop` | Crop recommendation |
+| POST | `/api/predict/fertilizer` | Fertilizer recommendation |
+| POST | `/api/predict/yield` | Yield estimation |
+| POST | `/api/predict/disease` | Plant disease image screening |
+| GET | `/api/guide?crop=rice` | Crop cultivation guide |
+| GET | `/api/climate-data` | Historical climate aggregates |
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+Disease image requests use multipart form data with the field name `image`. The maximum request size is 8 MB.
 
-## 👨‍💻 Authors and Acknowledgments
+## Current limitations and responsible use
 
-- Built with ❤️ for the agricultural community
-- Special thanks to the open-source community for amazing libraries and frameworks
+- Training datasets are external and must be prepared locally; they are not bundled in this repository.
+- Existing model artifacts need to be evaluated against a separate test set before reporting accuracy.
+- The disease classifier can be wrong, especially on unfamiliar crops, lighting, camera quality, or disease classes not represented in training.
+- Confidence is the model's softmax score, not a guarantee of correctness or calibrated probability.
+- Crop, fertilizer, and yield outputs are only as reliable as their source datasets and feature units.
+- Climate data is loaded from a configured historical CSV. The dashboard should not be described as a live weather service.
+- Disease and fertilizer advice is informational. Confirm treatment decisions with qualified local agricultural experts and follow local regulations.
 
-## 📞 Contact & Support
+## Interview demonstration suggestion
 
-For questions, suggestions, or bug reports, please:
-- Open an issue on GitHub
-- Contact the development team
+For a focused AI/ML interview demonstration, lead with plant disease screening:
 
----
+1. Explain the agricultural problem and the dataset's class structure.
+2. Explain transfer learning and why MobileNetV2 is suitable for a lightweight image classifier.
+3. Walk through image validation, RGB conversion, resizing, preprocessing, inference, and class mapping.
+4. Show one correctly classified sample and one uncertain or incorrect sample.
+5. Discuss validation metrics, class imbalance, data leakage risks, generalization, and next improvements.
 
-**Smart Farm AI** - Empowering farmers with artificial intelligence 🚜🤖
+Use actual evaluation results generated from your own data. Do not quote example metrics or make unsupported accuracy claims.

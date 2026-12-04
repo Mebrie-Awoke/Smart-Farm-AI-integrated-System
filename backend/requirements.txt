@@ -1,8 +1,8 @@
-flask
-pandas
-scikit-learn
-numpy
-flask-cors
-tensorflow
-pillow
-
+Flask>=3.0,<4.0
+flask-cors>=4.0,<6.0
+numpy>=1.26,<2.1
+pandas>=2.1,<3.0
+scikit-learn>=1.4,<2.0
+Pillow>=10.0,<13.0
+tensorflow>=2.15,<2.20
+python-dotenv>=1.0,<2.0

@@ -1,2 +1,16 @@
-node_modules/ 
-.env 
+node_modules/
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+
+# Private/local training datasets
+backend/data/raw/
+backend/data/crop_disease/
+backend/data/climate/
+
+# Intermediate training checkpoint
+backend/disease_model_best.keras

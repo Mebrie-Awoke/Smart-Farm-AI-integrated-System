@@ -29,7 +29,7 @@ class SmartBackgroundSystem {
                 // Test if images actually load
                 const validImages = [];
                 for (const img of data.images) {
-                    const imgUrl = img.url.startsWith('http') ? img.url : `http://localhost:5000${img.url}`;
+                    const imgUrl = img.url.startsWith('http') ? img.url : `${window.location.origin}${img.url}`;
                     console.log('Testing image:', imgUrl);
                     if (await this.testImageLoad(imgUrl)) {
                         console.log('Image loaded successfully:', imgUrl);
@@ -80,7 +80,7 @@ class SmartBackgroundSystem {
             const item = document.createElement('div');
             item.className = 'bg-carousel-item';
             // Ensure full URL
-            const fullUrl = imgUrl.startsWith('http') ? imgUrl : `http://localhost:5000${imgUrl}`;
+            const fullUrl = imgUrl.startsWith('http') ? imgUrl : `${window.location.origin}${imgUrl}`;
             item.style.backgroundImage = `url(${fullUrl})`;
             item.style.backgroundSize = 'cover';
             item.style.backgroundPosition = 'center';
@@ -184,7 +184,7 @@ class ImageGallery {
                 // Test and filter valid images
                 const validImages = [];
                 for (const img of data.images) {
-                    const imgUrl = img.url.startsWith('http') ? img.url : `http://localhost:5000${img.url}`;
+                    const imgUrl = img.url.startsWith('http') ? img.url : `${window.location.origin}${img.url}`;
                     if (await this.testImageLoad(imgUrl)) {
                         validImages.push({ ...img, url: imgUrl });
                     }
@@ -233,7 +233,7 @@ class ImageGallery {
         }
 
         this.container.innerHTML = this.images.map((img, index) => {
-            const imgUrl = img.url.startsWith('http') ? img.url : `http://localhost:5000${img.url}`;
+            const imgUrl = img.url.startsWith('http') ? img.url : `${window.location.origin}${img.url}`;
             return `
                 <div class="gallery-item" data-index="${index}">
                     <img src="${imgUrl}" alt="${img.name}" loading="lazy" 
@@ -280,7 +280,7 @@ class ImageGallery {
         if (modal && modalImg && this.images[index]) {
             const imgUrl = this.images[index].url.startsWith('http')
                 ? this.images[index].url
-                : `http://localhost:5000${this.images[index].url}`;
+                : `${window.location.origin}${this.images[index].url}`;
             modalImg.src = imgUrl;
             modalImg.alt = this.images[index].name || 'Image';
             modal.classList.add('active');
@@ -297,76 +297,64 @@ class ImageGallery {
 
 // Preview Image function
 function previewImage(event) {
+    const file = event.target.files && event.target.files[0];
+    const output = document.getElementById('image-preview');
+    if (!file || !output) { if (output) output.style.display = 'none'; return; }
+    if (!file.type.startsWith('image/')) { event.target.value = ''; output.style.display = 'none'; return; }
     const reader = new FileReader();
-    reader.onload = function () {
-        const output = document.getElementById('image-preview');
-        output.src = reader.result;
-        output.style.display = 'block';
-    };
-    reader.readAsDataURL(event.target.files[0]);
+    reader.onload = () => { output.src = reader.result; output.style.display = 'block'; };
+    reader.onerror = () => { output.style.display = 'none'; };
+    reader.readAsDataURL(file);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
 }
 
 async function predict(endpoint, formId, resultId) {
     const form = document.getElementById(formId);
     const resultDiv = document.getElementById(resultId);
-    const submitBtn = form.querySelector('button[type="submit"]');
-
-    submitBtn.textContent = "Analyzing...";
+    const submitBtn = form && form.querySelector('button[type="submit"]');
+    if (!form || !resultDiv || !submitBtn) return;
+    const originalButtonText = submitBtn.textContent;
+    submitBtn.textContent = 'Analyzing...';
     submitBtn.disabled = true;
-
     try {
-        let options = { method: 'POST' };
-
-        // Handle Image Upload vs JSON Data
+        const options = { method: 'POST' };
         if (endpoint === 'disease') {
-            const formData = new FormData(form);
-            // No Content-Type header needed for FormData, browser sets it with boundary
-            options.body = formData;
+            options.body = new FormData(form);
         } else {
-            const formData = new FormData(form);
-            const data = Object.fromEntries(formData.entries());
             options.headers = { 'Content-Type': 'application/json' };
-            options.body = JSON.stringify(data);
+            options.body = JSON.stringify(Object.fromEntries(new FormData(form).entries()));
         }
-
         const response = await fetch(`${API_BASE}/predict/${endpoint}`, options);
-        const result = await response.json();
-
-        if (response.ok) {
-            resultDiv.style.display = 'block';
-            resultDiv.style.backgroundColor = '#e8f5e9';
-            resultDiv.style.color = '#2e7d32';
-
-            if (endpoint === 'fertilizer') {
-                resultDiv.innerHTML = `Recommended Fertilizer: <h3>${result.prediction}</h3>`;
-            } else if (endpoint === 'recommend-crop') {
-                resultDiv.innerHTML = `Best Crop to Grow: <h3>${result.prediction}</h3>`;
-            } else if (endpoint === 'yield') {
-                resultDiv.innerHTML = `Predicted Yield: <h3>${result.prediction} Kg/Ha</h3>`;
-            } else if (endpoint === 'disease') {
-                resultDiv.innerHTML = `
-                    <div style="text-align: left;">
-                        <h3 style="margin-bottom: 10px; border-bottom: 2px solid #2e7d32; display: inline-block;">Detection Results</h3>
-                        <p style="font-size: 1.2em;">Diagnosis: <strong style="color: #2e7d32;">${result.prediction}</strong></p>
-                        
-                        <div style="margin-top: 20px; background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid #ff9800;">
-                            <h4 style="color: #ff9800;"><i class="fas fa-exclamation-triangle"></i> Severity & Impact</h4>
-                            <p>${result.impact}</p>
-                        </div>
-                        
-                        <div style="margin-top: 15px; background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid #2196f3;">
-                            <h4 style="color: #2196f3;"><i class="fas fa-lightbulb"></i> Recommended Action</h4>
-                            <p>${result.advice}</p>
-                        </div>
-                        
-                        <div style="margin-top: 15px; text-align: right;">
-                            <small style="color: grey; font-style: italic;">${result.message}</small>
-                        </div>
-                    </div>
-                `;
-            }
-        } else {
-            throw new Error(result.error || 'Prediction failed');
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `Request failed with status ${response.status}`);
+        resultDiv.style.display = 'block';
+        resultDiv.style.backgroundColor = '#e8f5e9';
+        resultDiv.style.color = '#2e7d32';
+        if (endpoint === 'fertilizer') {
+            resultDiv.innerHTML = `Recommended Fertilizer: <h3>${escapeHtml(result.prediction)}</h3>`;
+        } else if (endpoint === 'recommend-crop') {
+            resultDiv.innerHTML = `Best Crop to Grow: <h3>${escapeHtml(result.prediction)}</h3>`;
+        } else if (endpoint === 'yield') {
+            resultDiv.innerHTML = `Estimated Yield: <h3>${escapeHtml(result.prediction)}</h3><small>Units depend on the training dataset.</small>`;
+        } else if (endpoint === 'disease') {
+            const uncertain = result.prediction === 'Uncertain';
+            resultDiv.innerHTML = `
+                <div style="text-align:left">
+                    <h3>Plant Disease Analysis</h3>
+                    <p>Prediction: <strong>${escapeHtml(result.prediction)}</strong></p>
+                    <p>Confidence: <strong>${escapeHtml(result.confidence)}%</strong></p>
+                    ${result.predicted_class ? `<p>Top predicted class: ${escapeHtml(result.predicted_class)}</p>` : ''}
+                    <div style="margin-top:16px;background:#fff;padding:15px;border-radius:8px"><h4>Potential impact</h4><p>${escapeHtml(result.impact)}</p></div>
+                    <div style="margin-top:12px;background:#fff;padding:15px;border-radius:8px"><h4>Suggested next step</h4><p>${escapeHtml(result.advice)}</p></div>
+                    <small>${escapeHtml(result.message)}</small>
+                    <small style="display:block;margin-top:6px">AI output is an initial screening aid, not a confirmed diagnosis. Verify with an agricultural expert.</small>
+                </div>`;
+            if (uncertain) { resultDiv.style.backgroundColor = '#fff8e1'; resultDiv.style.color = '#795548'; }
         }
     } catch (error) {
         resultDiv.style.display = 'block';
@@ -374,7 +362,7 @@ async function predict(endpoint, formId, resultId) {
         resultDiv.style.color = '#c62828';
         resultDiv.textContent = `Error: ${error.message}`;
     } finally {
-        submitBtn.textContent = "Submit";
+        submitBtn.textContent = originalButtonText;
         submitBtn.disabled = false;
     }
 }
@@ -458,7 +446,7 @@ function initChatbot() {
                 <button class="chat-close" id="chat-close">&times;</button>
             </div>
             <div class="chat-messages" id="chat-messages">
-                <div class="message bot-message">Hello! I'm your AI Farm Assistant. Ask me anything about crops, fertilizers, or disease!</div>
+                <div class="message bot-message">Hello! I'm your Farm Assistant. Ask me about crops, fertilizers, or plant health.</div>
             </div>
             <form class="chat-input-area" id="chat-form">
                 <input type="text" class="chat-input" id="chat-input" placeholder="Type a message..." required>
@@ -493,7 +481,7 @@ function initChatbot() {
     function addMessage(text, sender) {
         const div = document.createElement('div');
         div.classList.add('message', sender === 'user' ? 'user-message' : 'bot-message');
-        div.innerHTML = text; // Allow HTML for links
+        if (sender === 'user') { div.textContent = text; } else { div.innerHTML = text; }
         chatMessages.appendChild(div);
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
@@ -544,7 +532,7 @@ function initChatbot() {
             setTimeout(() => {
                 const typingElements = chatMessages.querySelectorAll('.typing-indicator');
                 typingElements.forEach(el => el.remove());
-                addMessage("Error connecting to AI.", 'bot');
+                addMessage("Error connecting to the Farm Assistant.", 'bot');
             }, 3000);
         }
     });

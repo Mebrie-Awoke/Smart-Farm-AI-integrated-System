@@ -1,0 +1,12 @@
+{
+  "model_name": "legacy_mobilenetv2_leaf_classifier",
+  "model_version": "1.0-legacy",
+  "preprocessing": "rescale_0_1",
+  "input_size": [
+    224,
+    224
+  ],
+  "class_mapping_file": "class_indices.json",
+  "note": "This metadata preserves compatibility with the committed model trained using rescale=1./255. Newly trained models should use MobileNetV2 preprocess_input and write matching metadata.",
+  "model_file": "disease_model.h5"
+}

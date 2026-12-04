@@ -116,7 +116,7 @@ def load_models():
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({
-        "status": "ready" if all(MODEL_STATUS.get(name, {}).get("available", False) for name in ("fertilizer", "yield", "crop_recommendation", "disease_detection")) else "degraded",
+        "status": "ready" if all(MODEL_STATUS.get(name, {}).get("available", False) for name in ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "disease_detection")) else "degraded",
         "models": MODEL_STATUS,
     })
 

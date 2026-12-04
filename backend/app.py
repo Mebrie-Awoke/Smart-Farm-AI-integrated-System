@@ -3,19 +3,24 @@ import pandas as pd
 import pickle
 import os
 import json
-from flask_cors import CORS 
+from flask_cors import CORS
+from pathlib import Path
+import logging
+from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease 
         
 app = Flask(__name__, static_folder="../frontend/static", template_folder="../frontend") 
 CORS(app)   
-# Image directory - adjust path based on project structure
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  
-IMAGE_DIR = os.path.join(BASE_DIR, "Images")
-# Fallback to absolute path if relative doesn't work
-if not os.path.exists(IMAGE_DIR):
-    IMAGE_DIR = r"c:\Smart Farm\Images"  
-             
-MODEL_DIR = "."  
-DATA_DIR = "../data"
+# Resolve paths from this file, not the shell's current working directory.
+BACKEND_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BACKEND_DIR.parent
+BASE_DIR = str(BACKEND_DIR)
+MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", str(BACKEND_DIR))).resolve()
+IMAGE_DIR = PROJECT_ROOT / "frontend" / "Images"
+CLIMATE_DATA_PATH = Path(os.getenv(
+    "SMARTFARM_CLIMATE_DATA",
+    str(BACKEND_DIR / "data" / "climate" / "climate_change_impact_on_agriculture_2024.csv")
+)).resolve()
+DATA_DIR = str(BACKEND_DIR / "data")
 
 # Load Models (Lazy loading or global)
 fertilizer_model = None
@@ -25,46 +30,74 @@ le_rec_crop = None
 disease_info = {}
 disease_model_keras = None 
 class_indices = {}  
+MODEL_STATUS = {}
+disease_preprocessing = "rescale_0_1"
+
+
 def load_models():
-    global fertilizer_model, yield_model, crop_rec_model, disease_model, le_soil, le_crop, le_rec_crop, disease_info, disease_model_keras, class_indices
+    """Load model artifacts independently so one missing file doesn't disable all tools."""
+    global fertilizer_model, yield_model, crop_rec_model
+    global le_soil, le_crop, le_rec_crop, disease_info
+    global disease_model_keras, class_indices, disease_preprocessing
+
+    artifacts = {
+        "fertilizer": ("fertilizer_model.pkl", "fertilizer_model"),
+        "yield": ("yield_model.pkl", "yield_model"),
+        "crop_recommendation": ("crop_recommendation_model.pkl", "crop_rec_model"),
+        "soil_encoder": ("le_soil.pkl", "le_soil"),
+        "crop_encoder": ("le_crop.pkl", "le_crop"),
+        "recommendation_encoder": ("le_rec_crop.pkl", "le_rec_crop"),
+    }
+    namespace = globals()
+    for status_key, (filename, variable_name) in artifacts.items():
+        try:
+            with (MODEL_DIR / filename).open("rb") as artifact:
+                namespace[variable_name] = pickle.load(artifact)
+            MODEL_STATUS[status_key] = {"available": True, "error": None}
+        except Exception as exc:
+            namespace[variable_name] = None
+            MODEL_STATUS[status_key] = {"available": False, "error": str(exc)}
+
     try:
-        # Load Pickled Models
-        with open(os.path.join(MODEL_DIR, "fertilizer_model.pkl"), "rb") as f:
-            fertilizer_model = pickle.load(f)
-        with open(os.path.join(MODEL_DIR, "yield_model.pkl"), "rb") as f:
-            yield_model = pickle.load(f)
-        with open(os.path.join(MODEL_DIR, "crop_recommendation_model.pkl"), "rb") as f:
-            crop_rec_model = pickle.load(f)
-        with open(os.path.join(MODEL_DIR, "le_soil.pkl"), "rb") as f:
-            le_soil = pickle.load(f)
-        with open(os.path.join(MODEL_DIR, "le_crop.pkl"), "rb") as f:
-            le_crop = pickle.load(f)
-        with open(os.path.join(MODEL_DIR, "le_rec_crop.pkl"), "rb") as f:
-            le_rec_crop = pickle.load(f)
-         
-        # Load Disease Info Mapping
-        with open(os.path.join(MODEL_DIR, "disease_info.json"), "r") as f:
-            disease_info = json.load(f)
-            
-        # Try loading Keras Disease Model
-        try: 
-            import tensorflow as tf
-            model_path = os.path.join(MODEL_DIR, "disease_model.h5")
-            if os.path.exists(model_path):
-                disease_model_keras = tf.keras.models.load_model(model_path)
-                with open(os.path.join(MODEL_DIR, "class_indices.json"), "r") as f:
-                    # Invert the mapping: {0: "Disease Name"}
-                    indices = json.load(f)
-                    class_indices = {v: k for k, v in indices.items()}
-                print("CNN Disease Model loaded.")
-            else:
-                print("CNN Model (disease_model.h5) not found. Using simulation mode.")
-        except Exception as e:
-            print(f"Error loading Keras model: {e}")
-            
-        print("Models loaded successfully.")
-    except Exception as e:
-        print(f"Error loading models: {e}")
+        with (MODEL_DIR / "disease_info.json").open("r", encoding="utf-8") as file:
+            disease_info = json.load(file)
+        MODEL_STATUS["disease_info"] = {"available": True, "error": None}
+    except Exception as exc:
+        disease_info = {}
+        MODEL_STATUS["disease_info"] = {"available": False, "error": str(exc)}
+
+    disease_model_keras = None
+    class_indices = {}
+    try:
+        model_path = MODEL_DIR / "disease_model.h5"
+        mapping_path = MODEL_DIR / "class_indices.json"
+        if not model_path.is_file():
+            raise FileNotFoundError("Missing disease_model.h5")
+        with mapping_path.open("r", encoding="utf-8") as file:
+            class_indices = {str(name): int(index) for name, index in json.load(file).items()}
+        if not class_indices:
+            raise ValueError("Disease class mapping is empty.")
+        metadata_path = MODEL_DIR / "disease_model_metadata.json"
+        if metadata_path.is_file():
+            with metadata_path.open("r", encoding="utf-8") as file:
+                disease_preprocessing = json.load(file).get("preprocessing", "rescale_0_1")
+        import tensorflow as tf
+        disease_model_keras = tf.keras.models.load_model(model_path, compile=False)
+        output_shape = disease_model_keras.output_shape
+        if isinstance(output_shape, list) or output_shape[-1] != len(class_indices):
+            raise ValueError("Disease model output does not match the configured class mapping.")
+        MODEL_STATUS["disease_detection"] = {"available": True, "error": None}
+    except Exception as exc:
+        disease_model_keras = None
+        MODEL_STATUS["disease_detection"] = {"available": False, "error": str(exc)}
+
+
+@app.route("/api/health", methods=["GET"])
+def health_check():
+    return jsonify({
+        "status": "ready" if any(item.get("available") for item in MODEL_STATUS.values()) else "degraded",
+        "models": MODEL_STATUS,
+    })
 
 load_models()
   
@@ -162,73 +195,35 @@ def predict_crop_recommendation():
 
 @app.route('/api/predict/disease', methods=['POST'])
 def predict_disease():
-    try:
-        if 'image' not in request.files:
-            return jsonify({'error': 'No image uploaded'}), 400
-        
-        file = request.files['image']
-        if file.filename == '':
-            return jsonify({'error': 'No selected file'}), 400
-
-        prediction = "Unknown"
-        confidence = 0.0
-        message = ""
-
-        if disease_model_keras:
-            # REAL CNN PREDICTION
-            import numpy as np
-            from tensorflow.keras.preprocessing import image
-            
-            # Save temporary file
-            temp_path = os.path.join(IMAGE_DIR, "temp_predict.jpg")
-            file.save(temp_path)
-            
-            img = image.load_img(temp_path, target_size=(224, 224))
-            x = image.img_to_array(img)
-            x = np.expand_dims(x, axis=0)
-            x = x / 255.0
-            
-            preds = disease_model_keras.predict(x)
-            pred_idx = np.argmax(preds[0])
-            confidence = float(np.max(preds[0]) * 100)
-            prediction = class_indices.get(pred_idx, "Unknown Disease")
-            message = "AI Analysis (CNN Model)"
-            
-            # Remove temp file
-            os.remove(temp_path)
-        else:
-            # FALLBACK / SIMULATION with Real Mapping
-            import random
-            available_classes = list(disease_info.keys()) if disease_info else [
-                "Rice Blast", "Brownspot", "Common_Rust", "Leaf smut", "Tungro"
-            ]
-            prediction = random.choice(available_classes)
-            confidence = round(random.uniform(85.0, 99.9), 2)
-            message = "Simulated Analysis (Model Training in Progress)"
-
-        # Fetch extra info
-        if confidence < 20.0:
-            prediction = "Healthy/Safe"
-            info = {
-                "advice": "The given crop is safe, check daily to keep it from disease.",
-                "impact": "No disease detected with high confidence. Potential for 100% expected yield."
-            }
-        else:
-            info = disease_info.get(prediction, {
-                "advice": "Consult an agricultural expert for specific treatments.",
-                "impact": "Severity varies. Monitor crop health closely."
-            })
-        
+    if disease_model_keras is None:
         return jsonify({
-            'prediction': prediction,
-            'confidence': round(confidence, 2),
-            'advice': info['advice'],
-            'impact': info['impact'],
-            'message': message
-        })
-    except Exception as e:
-        print(f"Disease prediction error: {e}")
-        return jsonify({'error': str(e)}), 400
+            "error": "Plant disease detection is unavailable because its trained model could not be loaded.",
+            "code": "MODEL_UNAVAILABLE",
+        }), 503
+    try:
+        minimum_confidence = float(os.getenv("DISEASE_MIN_CONFIDENCE", "0.50"))
+        if not 0.0 <= minimum_confidence <= 1.0:
+            return jsonify({"error": "DISEASE_MIN_CONFIDENCE must be between 0 and 1."}), 500
+        result = predict_leaf_disease(
+            request.files.get("image"),
+            disease_model_keras,
+            class_indices,
+            disease_info,
+            preprocessing=disease_preprocessing,
+            minimum_confidence=minimum_confidence,
+        )
+        return jsonify(result)
+    except ImageValidationError as exc:
+        return jsonify({"error": str(exc), "code": "INVALID_IMAGE"}), 400
+    except DiseaseModelUnavailable as exc:
+        logging.exception("Disease model is unavailable")
+        return jsonify({"error": str(exc), "code": "MODEL_UNAVAILABLE"}), 503
+    except Exception:
+        logging.exception("Unexpected disease prediction failure")
+        return jsonify({
+            "error": "The image could not be analyzed. Please try another clear leaf image.",
+            "code": "PREDICTION_FAILED",
+        }), 500
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
@@ -268,7 +263,9 @@ def chat():
 @app.route('/api/climate-data', methods=['GET'])
 def get_climate_data():
     try:
-        df = pd.read_csv(r"c:\Smart Farm\Climate\climate_change_impact_on_agriculture_2024.csv")
+        if not CLIMATE_DATA_PATH.is_file():
+            return jsonify({"error": "Climate dataset is not configured.", "code": "DATASET_UNAVAILABLE"}), 503
+        df = pd.read_csv(CLIMATE_DATA_PATH)
         # Aggregate data by Year for simple visualization
         # Columns: Year, Average_Temperature_C, Total_Precipitation_mm, CO2_Emissions_MT
         df_agg = df.groupby('Year')[['Average_Temperature_C', 'Total_Precipitation_mm', 'CO2_Emissions_MT']].mean().reset_index()
@@ -345,4 +342,8 @@ def get_crop_guide():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "false").lower() in {"1", "true", "yes"},
+    )

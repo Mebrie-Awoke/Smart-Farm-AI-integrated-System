@@ -60,6 +60,7 @@ class DiseaseServiceTests(unittest.TestCase):
             FakeModel([0.51, 0.49]),
             self.classes,
             self.info,
+            minimum_confidence=0.60,
         )
         self.assertEqual(result["prediction"], "Uncertain")
         self.assertTrue(result["requires_expert_review"])

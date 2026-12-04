@@ -37,9 +37,11 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.json()["code"], "MODEL_UNAVAILABLE")
 
     def test_invalid_payload_is_rejected(self):
+        self.models["crop_recommendation"] = object()
+        self.models["recommendation_encoder"] = object()
         response = self.client.post("/api/predict/recommend-crop", json={"N": 10})
-        self.assertEqual(response.status_code, 503)  # model is unavailable before payload validation
-        self.assertEqual(response.json()["code"], "MODEL_UNAVAILABLE")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INVALID_INPUT")
 
     def test_chat_endpoint_responds(self):
         response = self.client.post("/api/chat", json={"message": "hello"})

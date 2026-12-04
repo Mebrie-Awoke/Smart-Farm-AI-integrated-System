@@ -72,20 +72,24 @@ def load_models():
     disease_model_keras = None
     class_indices = {}
     try:
-        model_path = MODEL_DIR / "disease_model.keras"
+        metadata_path = MODEL_DIR / "disease_model_metadata.json"
+        metadata = {}
+        if metadata_path.is_file():
+            with metadata_path.open("r", encoding="utf-8") as file:
+                metadata = json.load(file)
+        disease_preprocessing = metadata.get("preprocessing", "rescale_0_1")
+        model_filename = metadata.get("model_file", "disease_model.h5")
+        mapping_filename = metadata.get("class_mapping_file", "class_indices.json")
+        if Path(model_filename).name != model_filename or Path(mapping_filename).name != mapping_filename:
+            raise ValueError("Model metadata contains an invalid artifact filename.")
+        model_path = MODEL_DIR / model_filename
+        mapping_path = MODEL_DIR / mapping_filename
         if not model_path.is_file():
-            model_path = MODEL_DIR / "disease_model.h5"
-        mapping_path = MODEL_DIR / "class_indices.json"
-        if not model_path.is_file():
-            raise FileNotFoundError("Missing disease_model.h5")
+            raise FileNotFoundError(f"Missing configured model artifact: {model_filename}")
         with mapping_path.open("r", encoding="utf-8") as file:
             class_indices = {str(name): int(index) for name, index in json.load(file).items()}
         if not class_indices:
             raise ValueError("Disease class mapping is empty.")
-        metadata_path = MODEL_DIR / "disease_model_metadata.json"
-        if metadata_path.is_file():
-            with metadata_path.open("r", encoding="utf-8") as file:
-                disease_preprocessing = json.load(file).get("preprocessing", "rescale_0_1")
         import tensorflow as tf
         disease_model_keras = tf.keras.models.load_model(model_path, compile=False)
         output_shape = disease_model_keras.output_shape

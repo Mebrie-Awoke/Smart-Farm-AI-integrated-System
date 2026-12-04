@@ -146,15 +146,15 @@ def main():
     )
     matrix = confusion_matrix(actual, predicted, labels=indices)
 
-    final_model_path = MODEL_DIR / "disease_model.keras"
+    final_model_path = MODEL_DIR / "disease_model_v2.keras"
     model.save(final_model_path)
-    with (MODEL_DIR / "class_indices.json").open("w", encoding="utf-8") as file:
+    with (MODEL_DIR / "class_indices_v2.json").open("w", encoding="utf-8") as file:
         json.dump(train.class_indices, file, indent=2)
     with (MODEL_DIR / "disease_model_metadata.json").open("w", encoding="utf-8") as file:
         json.dump(
             {
                 "model_name": "MobileNetV2 transfer-learning leaf classifier",
-                "model_version": "2.0",
+                "model_version": "2.0",\n                "model_file": "disease_model_v2.keras",\n                "class_mapping_file": "class_indices_v2.json",
                 "preprocessing": "mobilenet_v2",
                 "input_size": list(IMAGE_SIZE),
                 "class_mapping_file": "class_indices.json",

@@ -90,6 +90,9 @@ def load_models():
             class_indices = {str(name): int(index) for name, index in json.load(file).items()}
         if not class_indices:
             raise ValueError("Disease class mapping is empty.")
+        mapped_indices = sorted(class_indices.values())
+        if mapped_indices != list(range(len(class_indices))):
+            raise ValueError("Disease class indices must be unique and contiguous from zero.")
         import tensorflow as tf
         disease_model_keras = tf.keras.models.load_model(model_path, compile=False)
         output_shape = disease_model_keras.output_shape
@@ -105,7 +108,7 @@ def load_models():
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({
-        "status": "ready" if any(item.get("available") for item in MODEL_STATUS.values()) else "degraded",
+        "status": "ready" if all(MODEL_STATUS.get(name, {}).get("available", False) for name in ("fertilizer", "yield", "crop_recommendation", "disease_detection")) else "degraded",
         "models": MODEL_STATUS,
     })
 

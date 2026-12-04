@@ -308,13 +308,13 @@ async def chat(request: Request):
         if any(word in message for word in ("hello","hi","hey")):
             answer = "Hello! I am your Smart Farm Assistant. How can I help you today?"
         elif "fertilizer" in message:
-            answer = "For fertilizer recommendations, I need to know your soil nutrients (N, P, K). You can use our Fertilizer Tool."
+            answer = "For fertilizer recommendations, I need to know your soil nutrients (N, P, K). You can use our <a href='/fertilizer'>Fertilizer Tool</a>."
         elif "yield" in message:
-            answer = "I can predict crop yield based on rainfall and soil quality. Check out the Yield Prediction Tool."
+            answer = "I can predict crop yield based on rainfall and soil quality. Check out the <a href='/yield'>Yield Prediction Tool</a>."
         elif "disease" in message or "sick" in message:
-            answer = "If your plants look sick, upload a photo in our Disease Analysis Tool to identify the issue."
+            answer = "If your plants look sick, upload a photo in our <a href='/disease'>Disease Analysis Tool</a> to identify the issue."
         elif "climate" in message or "weather" in message:
-            answer = "Climate trends are vital! View historical data on our Climate Dashboard."
+            answer = "Climate trends are vital! View historical data on our <a href='/climate'>Climate Dashboard</a>."
         elif "soil" in message:
             answer = "Soil health is key. Nitrogen, Phosphorus, and Potassium are the main nutrients we analyze."
         elif "smart farm" in message and ("how" in message or "what" in message):

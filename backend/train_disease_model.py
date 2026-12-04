@@ -3,7 +3,8 @@
 Expected data layout:
   backend/data/crop_disease/Train/<class>/*
   backend/data/crop_disease/Validation/<class>/*
-Optionally provide a separate Test directory for final evaluation.
+An optional Test directory is evaluated once after training and is never used
+for training or model selection.
 """
 from __future__ import annotations
 
@@ -65,11 +66,27 @@ def build_generators():
         class_mode="categorical",
         shuffle=False,
     )
+    if train.samples == 0 or validation.samples == 0:
+        raise ValueError("Train and Validation directories must each contain images.")
+
+    test = None
+    test_dir = DATA_DIR / "Test"
+    if test_dir.is_dir():
+        test = evaluation_datagen.flow_from_directory(
+            test_dir,
+            target_size=IMAGE_SIZE,
+            batch_size=BATCH_SIZE,
+            class_mode="categorical",
+            shuffle=False,
+        )
+        if test.class_indices != train.class_indices or test.samples == 0:
+            raise ValueError("Test must contain images for exactly the same classes as Train.")
+
     if train.class_indices != validation.class_indices:
         raise ValueError("Train and Validation folders must contain identical class names.")
     if train.num_classes < 2:
         raise ValueError("At least two disease classes are required.")
-    return train, validation
+    return train, validation, test
 
 
 def build_model(number_of_classes: int) -> Model:
@@ -92,10 +109,29 @@ def build_model(number_of_classes: int) -> Model:
     return model
 
 
+def evaluate_split(model, generator):
+    generator.reset()
+    probabilities = model.predict(generator, verbose=1)
+    predicted = np.argmax(probabilities, axis=1)
+    actual = generator.classes
+    class_names = list(generator.class_indices.keys())
+    class_ids = list(range(len(class_names)))
+    report = classification_report(
+        actual,
+        predicted,
+        labels=class_ids,
+        target_names=class_names,
+        output_dict=True,
+        zero_division=0,
+    )
+    matrix = confusion_matrix(actual, predicted, labels=class_ids)
+    return report, matrix, len(actual)
+
+
 def main():
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     tf.keras.utils.set_random_seed(SEED)
-    train, validation = build_generators()
+    train, validation, test = build_generators()
     model = build_model(train.num_classes)
 
     best_path = MODEL_DIR / "disease_model_best.keras"
@@ -120,7 +156,6 @@ def main():
             verbose=1,
         ),
     ]
-
     model.fit(
         train,
         validation_data=validation,
@@ -128,29 +163,21 @@ def main():
         callbacks=callbacks,
     )
 
-    # Evaluate the best checkpoint on the held-out validation split.
+    # Validation is used for model selection; Test is only evaluated afterward.
     model = tf.keras.models.load_model(best_path)
-    validation.reset()
-    probabilities = model.predict(validation, verbose=1)
-    predicted = np.argmax(probabilities, axis=1)
-    actual = validation.classes
-    labels = list(validation.class_indices.keys())
-    indices = list(range(len(labels)))
+    validation_report, validation_matrix, validation_samples = evaluate_split(model, validation)
+    test_report = None
+    test_matrix = None
+    test_samples = 0
+    if test is not None:
+        test_report, test_matrix, test_samples = evaluate_split(model, test)
 
-    report = classification_report(
-        actual,
-        predicted,
-        labels=indices,
-        target_names=labels,
-        output_dict=True,
-        zero_division=0,
-    )
-    matrix = confusion_matrix(actual, predicted, labels=indices)
-
+    # Version model and class mapping together; metadata is the final pointer.
     final_model_path = MODEL_DIR / "disease_model_v2.keras"
     model.save(final_model_path)
     with (MODEL_DIR / "class_indices_v2.json").open("w", encoding="utf-8") as file:
         json.dump(train.class_indices, file, indent=2)
+
     metadata = {
         "model_name": "MobileNetV2 transfer-learning leaf classifier",
         "model_version": "2.0",
@@ -159,25 +186,49 @@ def main():
         "preprocessing": "mobilenet_v2",
         "input_size": list(IMAGE_SIZE),
         "evaluation_split": "validation",
-        "validation_samples": int(len(actual)),
-        "metrics": {
-            "accuracy": report["accuracy"],
-            "macro_avg": report["macro avg"],
-            "weighted_avg": report["weighted avg"],
+        "validation_samples": int(validation_samples),
+        "test_samples": int(test_samples),
+        "validation_metrics": {
+            "accuracy": validation_report["accuracy"],
+            "macro_avg": validation_report["macro avg"],
+            "weighted_avg": validation_report["weighted avg"],
         },
+        "test_metrics": ({
+            "accuracy": test_report["accuracy"],
+            "macro_avg": test_report["macro avg"],
+            "weighted_avg": test_report["weighted avg"],
+        } if test_report is not None else None),
     }
     metadata_path = MODEL_DIR / "disease_model_metadata.json"
     temporary_metadata_path = MODEL_DIR / "disease_model_metadata.json.tmp"
     temporary_metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     temporary_metadata_path.replace(metadata_path)
+
     with (MODEL_DIR / "disease_validation_report.json").open("w", encoding="utf-8") as file:
-        json.dump(report, file, indent=2)
-    np.savetxt(MODEL_DIR / "disease_validation_confusion_matrix.csv", matrix, delimiter=",", fmt="%d")
+        json.dump(validation_report, file, indent=2)
+    np.savetxt(
+        MODEL_DIR / "disease_validation_confusion_matrix.csv",
+        validation_matrix,
+        delimiter=",",
+        fmt="%d",
+    )
+    if test_report is not None:
+        with (MODEL_DIR / "disease_test_report.json").open("w", encoding="utf-8") as file:
+            json.dump(test_report, file, indent=2)
+        np.savetxt(
+            MODEL_DIR / "disease_test_confusion_matrix.csv",
+            test_matrix,
+            delimiter=",",
+            fmt="%d",
+        )
 
     print(f"Saved model: {final_model_path}")
-    print(f"Validation accuracy: {report['accuracy']:.4f}")
-    print("Per-class precision, recall and F1 are in disease_validation_report.json.")
-    print("These are validation metrics, not independent test-set results.")
+    print(f"Validation accuracy: {validation_report['accuracy']:.4f}")
+    if test_report is not None:
+        print(f"Independent test accuracy: {test_report['accuracy']:.4f}")
+    else:
+        print("No Test directory found; only validation metrics were generated.")
+    print("Per-class metrics and confusion matrices are saved in the backend model directory.")
 
 
 if __name__ == "__main__":

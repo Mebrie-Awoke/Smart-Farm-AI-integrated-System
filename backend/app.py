@@ -23,6 +23,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from starlette.concurrency import run_in_threadpool
 
 from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease
+from services.chat_service import GroqConfigurationError, GroqServiceError, generate_groq_response
 
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_DIR.parent
@@ -321,28 +322,26 @@ async def history(request: Request, limit: int = 50):
 async def chat(request: Request):
     try:
         data = await request.json()
-        message = str(data.get("message", "")).lower()
-        if not message.strip():
+        if not isinstance(data, dict):
+            raise ValueError("Request body must be a JSON object.")
+        message = data.get("message", "")
+        if not isinstance(message, str) or not message.strip():
             raise ValueError("Message is required.")
-        if any(word in message for word in ("hello","hi","hey")):
-            answer = "Hello! I am your Smart Farm Assistant. How can I help you today?"
-        elif "fertilizer" in message:
-            answer = "For fertilizer recommendations, I need to know your soil nutrients (N, P, K). You can use our <a href='/fertilizer'>Fertilizer Tool</a>."
-        elif "yield" in message:
-            answer = "I can predict crop yield based on rainfall and soil quality. Check out the <a href='/yield'>Yield Prediction Tool</a>."
-        elif "disease" in message or "sick" in message:
-            answer = "If your plants look sick, upload a photo in our <a href='/disease'>Disease Analysis Tool</a> to identify the issue."
-        elif "climate" in message or "weather" in message:
-            answer = "Climate trends are vital! View historical data on our <a href='/climate'>Climate Dashboard</a>."
-        elif "soil" in message:
-            answer = "Soil health is key. Nitrogen, Phosphorus, and Potassium are the main nutrients we analyze."
-        elif "smart farm" in message and ("how" in message or "what" in message):
-            answer = "Smart Farm helps farmers make data-informed decisions across crop selection, fertilizer planning, yield estimation, and initial plant-health screening."
-        else:
-            answer = "I'm still learning! Ask me about fertilizers, crop yield, plant diseases, or climate trends."
-        return {"response": answer}
+        message = message.strip()
+        if len(message) > 2000:
+            raise ValueError("Message must be 2,000 characters or fewer.")
     except (ValueError, AttributeError) as exc:
         raise http_error(400, str(exc), "INVALID_INPUT")
+
+    try:
+        answer = await generate_groq_response(message)
+        return {"response": answer}
+    except GroqConfigurationError:
+        logger.error("Groq assistant is not configured; check backend environment variables.")
+        raise http_error(503, "The AI assistant is not configured yet.", "AI_NOT_CONFIGURED")
+    except GroqServiceError as exc:
+        logger.warning("Groq assistant request failed: %s", str(exc))
+        raise http_error(502, str(exc), "AI_SERVICE_UNAVAILABLE")
 
 @app.get("/api/climate-data")
 async def climate_data():

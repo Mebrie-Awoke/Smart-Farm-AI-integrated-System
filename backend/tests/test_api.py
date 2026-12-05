@@ -1,6 +1,5 @@
 """FastAPI smoke tests for stable API contracts."""
 import asyncio
-import asyncio
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient

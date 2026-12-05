@@ -269,6 +269,12 @@ async def disease(request: Request, image: UploadFile | None = File(default=None
         if not math.isfinite(max_upload_mb) or max_upload_mb <= 0:
             raise ValueError("MAX_UPLOAD_SIZE_MB must be a positive number.")
         max_upload_bytes = int(max_upload_mb * 1024 * 1024)
+        if image is not None and image.size is not None and image.size > max_upload_bytes:
+            raise http_error(
+                413,
+                f"Image is too large. Maximum upload size is {max_upload_mb:g} MB.",
+                "IMAGE_TOO_LARGE",
+            )
         # The service expects a synchronous file-like object with a filename.
         uploaded = type("UploadedLeaf", (), {"filename": image.filename, "read": image.file.read})() if image else None
         result = await run_in_threadpool(predict_leaf_disease, uploaded, model, models.get("disease_classes", {}), models.get("disease_info", {}), models.get("disease_preprocessing", "rescale_0_1"), confidence, max_upload_bytes)

@@ -55,7 +55,7 @@ class DiseaseServiceTests(unittest.TestCase):
             preprocessing="rescale_0_1",
         )
         self.assertEqual(result["prediction"], "Healthy")
-        self.assertAlmostEqual(float(model.seen_batch.max()), 120 / 255, places=4)
+        self.assertAlmostEqual(float(model.seen_batch.max()), 180 / 255, places=4)
         self.assertEqual(result["advice"], "Keep monitoring.")
 
     def test_low_confidence_prediction_is_reported_as_uncertain(self):

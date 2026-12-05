@@ -1,4 +1,4 @@
-name: Smart Farm backend and frontend quality checks
+name: Smart Farm API, ML service, and frontend checks
 
 on:
   push:

@@ -262,9 +262,16 @@ async def disease(request: Request, image: UploadFile | None = File(default=None
         confidence = float(os.getenv("DISEASE_MIN_CONFIDENCE", "0.50"))
         if not 0 <= confidence <= 1:
             raise ValueError("DISEASE_MIN_CONFIDENCE must be between 0 and 1.")
+        try:
+            max_upload_mb = float(os.getenv("MAX_UPLOAD_SIZE_MB", "8"))
+        except ValueError as exc:
+            raise ValueError("MAX_UPLOAD_SIZE_MB must be a positive number.") from exc
+        if not math.isfinite(max_upload_mb) or max_upload_mb <= 0:
+            raise ValueError("MAX_UPLOAD_SIZE_MB must be a positive number.")
+        max_upload_bytes = int(max_upload_mb * 1024 * 1024)
         # The service expects a synchronous file-like object with a filename.
         uploaded = type("UploadedLeaf", (), {"filename": image.filename, "read": image.file.read})() if image else None
-        result = await run_in_threadpool(predict_leaf_disease, uploaded, model, models.get("disease_classes", {}), models.get("disease_info", {}), models.get("disease_preprocessing", "rescale_0_1"), confidence)
+        result = await run_in_threadpool(predict_leaf_disease, uploaded, model, models.get("disease_classes", {}), models.get("disease_info", {}), models.get("disease_preprocessing", "rescale_0_1"), confidence, max_upload_bytes)
         # Do not persist uploaded image bytes, filename, or URL.
         await record_prediction(request, "disease", {"image_submitted": True}, result)
         return result

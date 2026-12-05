@@ -31,6 +31,14 @@ python app.py
 
 FastAPI docs: http://127.0.0.1:8000/docs. Health: http://127.0.0.1:8000/api/health.
 
+Run backend tests from the repository root:
+
+```bash
+python -m unittest discover -s backend/tests -v
+```
+
+Set `MAX_UPLOAD_SIZE_MB` in `backend/.env` to control the maximum accepted plant-leaf image size (default: 8 MB). Uploaded leaf images are processed for inference and are not saved to prediction history.
+
 ### Frontend
 ```bash
 cd frontend

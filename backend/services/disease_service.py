@@ -36,7 +36,7 @@ def _read_leaf_image(uploaded_file: Any, max_image_bytes: int = MAX_IMAGE_BYTES)
     raw = uploaded_file.read(max_image_bytes + 1)
     if not raw:
         raise ImageValidationError("The uploaded image is empty.")
-    if len(raw) > MAX_IMAGE_BYTES:
+    if len(raw) > max_image_bytes:
         limit_mb = max_image_bytes / (1024 * 1024)
         limit_label = f"{limit_mb:g} MB" if limit_mb >= 1 else f"{max_image_bytes} bytes"
         raise ImageValidationError(f"Image is too large. Maximum upload size is {limit_label}.")

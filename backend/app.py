@@ -288,6 +288,8 @@ async def disease(request: Request, image: UploadFile | None = File(default=None
         raise http_error(503, str(exc), "MODEL_UNAVAILABLE")
     except ValueError as exc:
         raise http_error(500, str(exc), "CONFIGURATION_ERROR")
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Unexpected disease prediction failure")
         raise http_error(500, "The image could not be analyzed. Please try another clear leaf image.", "PREDICTION_FAILED")

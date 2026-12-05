@@ -292,13 +292,11 @@ async def recommend_crop(request: Request):
     if model is None or encoder is None:
         raise http_error(503, "Crop recommendation model is not available.", "MODEL_UNAVAILABLE")
     try:
-        fields = ["N","P","K","ph","moisture","temperature","humidity","rainfall"]
+        # These seven inputs match Crop_recommendation.csv exactly.
+        # Feature order is shared with train_models.py and tabular_model_metadata.json.
+        fields = ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"]
         data = payload_object(await request.json(), fields)
-        # The available crop dataset has no soil-moisture column. Keep accepting
-        # the existing API/UI field, but train and infer only on dataset features.
-        number(data, "moisture")
-        model_fields = ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"]
-        features = [[number(data, field) for field in model_fields]]
+        features = [[number(data, field) for field in fields]]
     except (ValueError, TypeError) as exc:
         raise http_error(400, str(exc), "INVALID_INPUT")
     try:

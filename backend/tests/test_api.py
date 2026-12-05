@@ -123,6 +123,7 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.json()["code"], "UNAUTHORIZED")
 
     def test_malformed_json_is_rejected_as_client_error(self):
+        self.models["yield"] = FakePredictionModel(1.0)
         response = self.client.post(
             "/api/predict/yield",
             content="{not-json",

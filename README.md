@@ -1,5 +1,8 @@
 # Smart Farm AI
 
+**Live application:** [https://smartfarme.vercel.app/](https://smartfarme.vercel.app/)
+
+
 Smart Farm AI is an agricultural decision-support prototype combining tabular machine learning and image classification. It supports crop recommendation, fertilizer recommendation, yield estimation, plant disease screening, crop cultivation guidance, and historical climate visualization.
 
 The project is a prototype, not a substitute for agronomists or agricultural extension services. Predictions depend on the quality and representativeness of the training data.

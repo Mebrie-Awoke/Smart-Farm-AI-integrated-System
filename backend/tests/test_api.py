@@ -2,7 +2,7 @@
 import asyncio
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 import app as smartfarm
 
@@ -264,10 +264,30 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "INVALID_INPUT")
 
-    def test_chat_endpoint_responds(self):
-        response = self.client.post("/api/chat", json={"message": "hello"})
+    def test_chat_endpoint_uses_groq_and_preserves_response_contract(self):
+        with patch.object(smartfarm, "generate_groq_response", new=AsyncMock(return_value="Hello from Groq.")) as generate:
+            response = self.client.post("/api/chat", json={"message": "hello"})
+
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Smart Farm Assistant", response.json()["response"])
+        self.assertEqual(response.json(), {"response": "Hello from Groq."})
+        generate.assert_awaited_once_with("hello")
+
+    def test_chat_rejects_empty_or_oversized_messages(self):
+        empty = self.client.post("/api/chat", json={"message": "  "})
+        oversized = self.client.post("/api/chat", json={"message": "x" * 2001})
+
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(empty.json()["code"], "INVALID_INPUT")
+        self.assertEqual(oversized.status_code, 400)
+        self.assertEqual(oversized.json()["code"], "INVALID_INPUT")
+
+    def test_chat_reports_missing_groq_configuration(self):
+        from services.chat_service import GroqConfigurationError
+        with patch.object(smartfarm, "generate_groq_response", new=AsyncMock(side_effect=GroqConfigurationError())):
+            response = self.client.post("/api/chat", json={"message": "How do I improve my soil?"})
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "AI_NOT_CONFIGURED")
 
     def test_crop_guide_requires_query(self):
         response = self.client.get("/api/guide")

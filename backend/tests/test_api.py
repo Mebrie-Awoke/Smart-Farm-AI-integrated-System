@@ -186,6 +186,16 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertNotIn("filename", saved["inputs"])
         self.assertNotIn("image-bytes", str(saved))
 
+    def test_disease_upload_limit_is_checked_before_inference(self):
+        self.models["disease_model"] = object()
+        with patch.dict("os.environ", {"MAX_UPLOAD_SIZE_MB": "0.00001"}):
+            response = self.client.post(
+                "/api/predict/disease",
+                files={"image": ("leaf.png", b"0123456789abcdef", "image/png")},
+            )
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(response.json()["code"], "IMAGE_TOO_LARGE")
+
     def test_history_endpoint_rejects_missing_key(self):
         response = self.client.get("/api/history")
         self.assertEqual(response.status_code, 401)

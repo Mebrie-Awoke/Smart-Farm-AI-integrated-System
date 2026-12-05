@@ -1,5 +1,6 @@
 """FastAPI smoke tests for stable API contracts."""
 import asyncio
+import asyncio
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -11,6 +12,46 @@ class FakePredictionModel:
 
     def predict(self, features):
         return [self.prediction]
+
+
+class FakeMongoCollection:
+    def __init__(self):
+        self.indexes = []
+
+    async def create_index(self, field):
+        self.indexes.append(field)
+        return field
+
+
+class FakeMongoDatabase:
+    def __init__(self, collection):
+        self.collection = collection
+
+    def __getitem__(self, name):
+        return self.collection
+
+
+class FakeMongoAdmin:
+    def __init__(self, error=None):
+        self.error = error
+
+    async def command(self, command):
+        if self.error:
+            raise self.error
+        return {"ok": 1}
+
+
+class FakeMongoClient:
+    def __init__(self, collection, error=None):
+        self.admin = FakeMongoAdmin(error)
+        self.collection = collection
+        self.closed = False
+
+    def __getitem__(self, name):
+        return FakeMongoDatabase(self.collection)
+
+    def close(self):
+        self.closed = True
 
 
 class FakePredictionCollection:
@@ -41,6 +82,35 @@ class SmartFarmApiTests(unittest.TestCase):
     def tearDown(self):
         self.context.__exit__(None, None, None)
         self.patcher.stop()
+
+    def test_mongodb_startup_connects_and_creates_history_index(self):
+        collection = FakeMongoCollection()
+        client = FakeMongoClient(collection)
+        with patch.dict("os.environ", {"MONGODB_URI": "mongodb://localhost:27017/test"}):
+            with patch.object(smartfarm, "AsyncIOMotorClient", return_value=client):
+                async def start():
+                    async with smartfarm.lifespan(smartfarm.app):
+                        return smartfarm.app.state.database_status
+                status = asyncio.run(start())
+
+        self.assertTrue(status["connected"])
+        self.assertIsNone(status["error"])
+        self.assertEqual(collection.indexes, ["created_at"])
+        self.assertTrue(client.closed)
+
+    def test_mongodb_startup_failure_degrades_without_crashing(self):
+        collection = FakeMongoCollection()
+        client = FakeMongoClient(collection, error=RuntimeError("connection failed"))
+        with patch.dict("os.environ", {"MONGODB_URI": "mongodb://localhost:27017/test"}):
+            with patch.object(smartfarm, "AsyncIOMotorClient", return_value=client):
+                async def start():
+                    async with smartfarm.lifespan(smartfarm.app):
+                        return smartfarm.app.state.database_status
+                status = asyncio.run(start())
+
+        self.assertFalse(status["connected"])
+        self.assertEqual(status["error"], "RuntimeError")
+        self.assertTrue(client.closed)
 
     def test_health_reports_model_and_database_status(self):
         response = self.client.get("/api/health")

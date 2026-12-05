@@ -31,6 +31,23 @@ python app.py
 
 FastAPI docs: http://127.0.0.1:8000/docs. Health: http://127.0.0.1:8000/api/health.
 
+### Deploy the backend on Render
+
+Use the repository root as the Render service root directory (leave the Root Directory field blank), so the backend can also access the existing `frontend/Images` assets.
+
+- **Build command:** `pip install -r backend/requirements.txt`
+- **Start command:** `cd backend && uvicorn app:app --host 0.0.0.0 --port $PORT`
+
+Configure these environment variables in Render (never commit their values):
+
+- `MONGODB_URI`: MongoDB Atlas connection string
+- `MONGODB_DATABASE=smart_farm_ai`
+- `HISTORY_API_KEY`: a long random secret, kept server-side
+- `CORS_ORIGINS`: the exact deployed Vercel frontend origin, e.g. `https://your-app.vercel.app`
+- `MAX_UPLOAD_SIZE_MB=8`
+
+In Atlas Network Access, allow the outbound IP addresses listed for your Render service. Avoid opening database access to every IP unless you deliberately accept that exposure.
+
 Run backend tests from the repository root:
 
 ```bash

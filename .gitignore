@@ -8,10 +8,20 @@ __pycache__/
 .DS_Store
 
 # Private/local training datasets
+backend/Datasets/
 backend/data/raw/
 backend/data/crop_disease/
 backend/data/climate/
 
 # Intermediate training checkpoint
 backend/disease_model_best.keras
-\n# Frontend build output\nfrontend/dist/\nfrontend/.vite/\n
+
+# Local training evaluation output
+backend/disease_validation_report.json
+backend/disease_validation_confusion_matrix.csv
+backend/disease_test_report.json
+backend/disease_test_confusion_matrix.csv
+
+# Frontend build output
+frontend/dist/
+frontend/.vite/

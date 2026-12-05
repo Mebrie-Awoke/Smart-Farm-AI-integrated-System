@@ -9,9 +9,16 @@ import app as smartfarm
 class FakePredictionModel:
     def __init__(self, prediction):
         self.prediction = prediction
+        self.features = None
 
     def predict(self, features):
+        self.features = features
         return [self.prediction]
+
+
+class FakeRecommendationEncoder:
+    def inverse_transform(self, values):
+        return ["rice"]
 
 
 class FakeMongoCollection:
@@ -103,11 +110,14 @@ class SmartFarmApiTests(unittest.TestCase):
         self.models = models
         self.patcher = patch.object(smartfarm, "load_model_registry", return_value=(models, {}))
         self.patcher.start()
+        self.mongo_env_patcher = patch.dict("os.environ", {"MONGODB_URI": ""})
+        self.mongo_env_patcher.start()
         self.context = TestClient(smartfarm.app)
         self.client = self.context.__enter__()
 
     def tearDown(self):
         self.context.__exit__(None, None, None)
+        self.mongo_env_patcher.stop()
         self.patcher.stop()
 
     def test_mongodb_startup_connects_and_creates_history_index(self):
@@ -148,7 +158,7 @@ class SmartFarmApiTests(unittest.TestCase):
     def test_missing_model_returns_unavailable_error(self):
         response = self.client.post("/api/predict/yield", json={
             "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50
+            "sunlight": 8, "fertilizer_amount": 50,
         })
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "MODEL_UNAVAILABLE")
@@ -160,18 +170,40 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "INVALID_INPUT")
 
+    def test_crop_recommendation_uses_dataset_feature_schema(self):
+        model = FakePredictionModel(0)
+        self.models["crop_recommendation"] = model
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
+
+        response = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "ph": 6.5, "moisture": 40,
+            "temperature": 20.8, "humidity": 82, "rainfall": 202.9,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"prediction": "rice"})
+        self.assertEqual(model.features, [[90, 42, 43, 6.5, 20.8, 82, 202.9]])
+
+        invalid_moisture = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "ph": 6.5, "moisture": "wet",
+            "temperature": 20.8, "humidity": 82, "rainfall": 202.9,
+        })
+        self.assertEqual(invalid_moisture.status_code, 400)
+
     def test_yield_prediction_persists_inputs_result_and_utc_timestamp(self):
-        self.models["yield"] = FakePredictionModel(12.3456)
+        model = FakePredictionModel(12.3456)
+        self.models["yield"] = model
         collection = FakePredictionCollection()
         self.client.app.state.prediction_collection = collection
 
         response = self.client.post("/api/predict/yield", json={
             "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50
+            "sunlight": 8, "fertilizer_amount": 50,
         })
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"prediction": 12.35})
+        self.assertEqual(model.features, [[100, 5, 2, 8, 50]])
         self.assertEqual(len(collection.documents), 1)
         saved = collection.documents[0]
         self.assertEqual(saved["type"], "yield")
@@ -185,7 +217,7 @@ class SmartFarmApiTests(unittest.TestCase):
 
         response = self.client.post("/api/predict/yield", json={
             "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50
+            "sunlight": 8, "fertilizer_amount": 50,
         })
 
         self.assertEqual(response.status_code, 200)
@@ -293,6 +325,18 @@ class SmartFarmApiTests(unittest.TestCase):
         response = self.client.get("/api/guide")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "INVALID_INPUT")
+
+    def test_climate_endpoint_serves_precomputed_summary_without_raw_csv(self):
+        missing_csv = smartfarm.CLIMATE_DATA_PATH.with_name("missing-climate.csv")
+        with patch.object(smartfarm, "CLIMATE_DATA_PATH", missing_csv):
+            response = self.client.get("/api/climate-data")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(len(response.json()), 0)
+        self.assertEqual(
+            set(response.json()[0]),
+            {"Year", "Average_Temperature_C", "Total_Precipitation_mm", "CO2_Emissions_MT"},
+        )
 
 if __name__ == "__main__":
     unittest.main()

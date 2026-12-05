@@ -1,11 +1,4 @@
-"""Train the plant-disease image classifier with reproducible preprocessing.
-
-Expected data layout:
-  backend/data/crop_disease/Train/<class>/*
-  backend/data/crop_disease/Validation/<class>/*
-An optional Test directory is evaluated once after training and is never used
-for training or model selection.
-"""
+"""Train the plant-disease classifier from the supplied train/valid image folders."""
 from __future__ import annotations
 
 import json
@@ -14,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import numpy as np
+import pandas as pd
 import tensorflow as tf
 from sklearn.metrics import classification_report, confusion_matrix
 from tensorflow.keras.applications import MobileNetV2
@@ -25,44 +19,102 @@ from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
 BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(BACKEND_DIR / ".env")
-DATA_DIR = Path(os.getenv("SMARTFARM_DISEASE_DATA_DIR", BACKEND_DIR / "data" / "crop_disease"))
-MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", BACKEND_DIR))
-IMAGE_SIZE = (224, 224)
-BATCH_SIZE = int(os.getenv("DISEASE_BATCH_SIZE", "32"))
-EPOCHS = int(os.getenv("DISEASE_EPOCHS", "15"))
+def configured_path(name: str, default: Path) -> Path:
+    value = Path(os.getenv(name, str(default)))
+    return value.resolve() if value.is_absolute() else (BACKEND_DIR / value).resolve()
+
+
+DEFAULT_DATA_DIR = (
+    BACKEND_DIR / "Datasets" / "archive" / "New Plant Diseases Dataset(Augmented)"
+    / "New Plant Diseases Dataset(Augmented)"
+)
+DATA_DIR = configured_path("SMARTFARM_DISEASE_DATA_DIR", DEFAULT_DATA_DIR)
+
+
+def has_train_and_validation(path: Path) -> bool:
+    has_train = any((path / name).is_dir() for name in ("Train", "train"))
+    has_validation = any((path / name).is_dir() for name in ("Validation", "validation", "valid"))
+    return has_train and has_validation
+
+
+if (
+    not has_train_and_validation(DATA_DIR)
+    and DATA_DIR != DEFAULT_DATA_DIR
+    and has_train_and_validation(DEFAULT_DATA_DIR)
+):
+    print(f"Configured disease data directory is incompatible; using {DEFAULT_DATA_DIR}.")
+    DATA_DIR = DEFAULT_DATA_DIR
+MODEL_DIR = configured_path("SMARTFARM_MODEL_DIR", BACKEND_DIR)
+IMAGE_SIZE = (96, 96)
+BATCH_SIZE = int(os.getenv("DISEASE_BATCH_SIZE", "64"))
+EPOCHS = int(os.getenv("DISEASE_EPOCHS", "5"))
+MAX_SAMPLES_PER_CLASS = int(os.getenv("DISEASE_MAX_SAMPLES_PER_CLASS", "200"))
 SEED = 42
+IMAGE_EXTENSIONS = {".bmp", ".jpeg", ".jpg", ".png", ".ppm", ".tif", ".tiff"}
+
+if BATCH_SIZE < 1:
+    raise ValueError("DISEASE_BATCH_SIZE must be a positive integer.")
+if EPOCHS < 1:
+    raise ValueError("DISEASE_EPOCHS must be a positive integer.")
+if MAX_SAMPLES_PER_CLASS < 0:
+    raise ValueError("DISEASE_MAX_SAMPLES_PER_CLASS cannot be negative.")
+
+
+def dataset_frame(directory: Path):
+    class_names = sorted(path.name for path in directory.iterdir() if path.is_dir())
+    if not class_names:
+        raise ValueError(f"No class folders found under {directory}.")
+
+    rows = []
+    for class_name in class_names:
+        files = sorted(
+            path for path in (directory / class_name).rglob("*")
+            if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
+        )
+        if not files:
+            raise ValueError(f"No supported images found for class {class_name!r}.")
+        if MAX_SAMPLES_PER_CLASS and len(files) > MAX_SAMPLES_PER_CLASS:
+            sample_indices = np.linspace(
+                0, len(files) - 1, num=MAX_SAMPLES_PER_CLASS, dtype=int
+            )
+            files = [files[index] for index in sample_indices]
+        rows.extend({"filename": str(path), "class_name": class_name} for path in files)
+
+    return rows, class_names
 
 
 def build_generators():
-    train_dir = DATA_DIR / "Train"
-    validation_dir = DATA_DIR / "Validation"
-    if not train_dir.is_dir() or not validation_dir.is_dir():
+    train_dir = next((DATA_DIR / name for name in ("Train", "train") if (DATA_DIR / name).is_dir()), None)
+    validation_dir = next((DATA_DIR / name for name in ("Validation", "validation", "valid") if (DATA_DIR / name).is_dir()), None)
+    if train_dir is None or validation_dir is None:
         raise FileNotFoundError(
-            f"Expected Train and Validation directories under {DATA_DIR}. "
-            "See backend/data/README.md."
+            f"Expected Train/train and Validation/valid directories under {DATA_DIR}."
         )
 
-    train_datagen = ImageDataGenerator(
-        preprocessing_function=preprocess_input,
-        rotation_range=15,
-        width_shift_range=0.10,
-        height_shift_range=0.10,
-        zoom_range=0.10,
-        horizontal_flip=True,
-        fill_mode="nearest",
-    )
+    train_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
     evaluation_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
 
-    train = train_datagen.flow_from_directory(
-        train_dir,
+    train_rows, train_classes = dataset_frame(train_dir)
+    validation_rows, validation_classes = dataset_frame(validation_dir)
+    if train_classes != validation_classes:
+        raise ValueError("Train and Validation folders must contain identical class names.")
+
+    train = train_datagen.flow_from_dataframe(
+        dataframe=pd.DataFrame(train_rows),
+        x_col="filename",
+        y_col="class_name",
+        classes=train_classes,
         target_size=IMAGE_SIZE,
         batch_size=BATCH_SIZE,
         class_mode="categorical",
         shuffle=True,
         seed=SEED,
     )
-    validation = evaluation_datagen.flow_from_directory(
-        validation_dir,
+    validation = evaluation_datagen.flow_from_dataframe(
+        dataframe=pd.DataFrame(validation_rows),
+        x_col="filename",
+        y_col="class_name",
+        classes=train_classes,
         target_size=IMAGE_SIZE,
         batch_size=BATCH_SIZE,
         class_mode="categorical",
@@ -72,10 +124,16 @@ def build_generators():
         raise ValueError("Train and Validation directories must each contain images.")
 
     test = None
-    test_dir = DATA_DIR / "Test"
-    if test_dir.is_dir():
-        test = evaluation_datagen.flow_from_directory(
-            test_dir,
+    test_dir = next((DATA_DIR / name for name in ("Test", "test") if (DATA_DIR / name).is_dir()), None)
+    if test_dir is not None:
+        test_rows, test_classes = dataset_frame(test_dir)
+        if train_classes != test_classes:
+            raise ValueError("Test folders must contain the same classes as Train.")
+        test = evaluation_datagen.flow_from_dataframe(
+            dataframe=pd.DataFrame(test_rows),
+            x_col="filename",
+            y_col="class_name",
+            classes=train_classes,
             target_size=IMAGE_SIZE,
             batch_size=BATCH_SIZE,
             class_mode="categorical",
@@ -86,7 +144,7 @@ def build_generators():
 
     if train.class_indices != validation.class_indices:
         raise ValueError("Train and Validation folders must contain identical class names.")
-    if train.num_classes < 2:
+    if len(train.class_indices) < 2:
         raise ValueError("At least two disease classes are required.")
     return train, validation, test
 
@@ -134,7 +192,7 @@ def main():
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     tf.keras.utils.set_random_seed(SEED)
     train, validation, test = build_generators()
-    model = build_model(train.num_classes)
+    model = build_model(len(train.class_indices))
 
     best_path = MODEL_DIR / "disease_model_best.keras"
     callbacks = [
@@ -158,7 +216,7 @@ def main():
             verbose=1,
         ),
     ]
-    model.fit(
+    history = model.fit(
         train,
         validation_data=validation,
         epochs=EPOCHS,
@@ -183,10 +241,15 @@ def main():
     metadata = {
         "model_name": "MobileNetV2 transfer-learning leaf classifier",
         "model_version": "2.0",
+        "tensorflow_version": tf.__version__,
         "model_file": "disease_model_v2.keras",
         "class_mapping_file": "class_indices_v2.json",
         "preprocessing": "mobilenet_v2",
         "input_size": list(IMAGE_SIZE),
+        "training_samples": int(train.samples),
+        "epochs_trained": len(history.epoch),
+        "batch_size": BATCH_SIZE,
+        "max_samples_per_class": MAX_SAMPLES_PER_CLASS,
         "evaluation_split": "validation",
         "validation_samples": int(validation_samples),
         "test_samples": int(test_samples),

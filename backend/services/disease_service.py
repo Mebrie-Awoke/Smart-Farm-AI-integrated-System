@@ -26,7 +26,11 @@ class DiseaseModelUnavailable(RuntimeError):
     """Raised when the disease model is not ready for inference."""
 
 
-def _read_leaf_image(uploaded_file: Any, max_image_bytes: int = MAX_IMAGE_BYTES) -> np.ndarray:
+def _read_leaf_image(
+    uploaded_file: Any,
+    max_image_bytes: int = MAX_IMAGE_BYTES,
+    image_size: tuple[int, int] = IMAGE_SIZE,
+) -> np.ndarray:
     if uploaded_file is None or not getattr(uploaded_file, "filename", ""):
         raise ImageValidationError("Please select a plant-leaf image.")
 
@@ -51,12 +55,21 @@ def _read_leaf_image(uploaded_file: Any, max_image_bytes: int = MAX_IMAGE_BYTES)
             if max(width, height) > MAX_IMAGE_DIMENSION:
                 raise ImageValidationError("Image dimensions cannot exceed 4096 pixels.")
             image = ImageOps.exif_transpose(source).convert("RGB")
-            image = image.resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
+            image = image.resize(image_size, Image.Resampling.BILINEAR)
             return np.array(image, dtype=np.float32, copy=True)
     except ImageValidationError:
         raise
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ImageValidationError("The uploaded file is not a valid image.") from exc
+
+
+def _model_image_size(model: Any) -> tuple[int, int]:
+    input_shape = getattr(model, "input_shape", None)
+    if isinstance(input_shape, (tuple, list)) and len(input_shape) == 4:
+        height, width = input_shape[1:3]
+        if isinstance(height, int) and height > 0 and isinstance(width, int) and width > 0:
+            return width, height
+    return IMAGE_SIZE
 
 
 def predict_leaf_disease(
@@ -74,7 +87,11 @@ def predict_leaf_disease(
     if model is None or not class_indices:
         raise DiseaseModelUnavailable("Plant disease detection model is not available.")
 
-    image = _read_leaf_image(uploaded_file, max_image_bytes=max_image_bytes)
+    image = _read_leaf_image(
+        uploaded_file,
+        max_image_bytes=max_image_bytes,
+        image_size=_model_image_size(model),
+    )
     batch = np.expand_dims(image, axis=0)
 
     if preprocessing == "mobilenet_v2":

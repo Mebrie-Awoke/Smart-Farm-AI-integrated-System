@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import sklearn
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,6 +66,29 @@ def load_model_registry():
             status[key] = {"available": False, "error": type(exc).__name__}
             logger.warning("Model artifact %s unavailable: %s", filename, type(exc).__name__)
 
+    tabular_features = {
+        "fertilizer": ["Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type", "Nitrogen", "Potassium", "Phosphorous"],
+        "crop_recommendation": ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"],
+        "yield": ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"],
+    }
+    try:
+        metadata = json.loads((MODEL_DIR / "tabular_model_metadata.json").read_text(encoding="utf-8"))
+        if metadata.get("scikit_learn_version") != sklearn.__version__:
+            raise ValueError("Tabular model scikit-learn version does not match the runtime.")
+        declared_models = metadata.get("models", {})
+        for key, features in tabular_features.items():
+            metadata_key = "yield_prediction" if key == "yield" else key
+            declared = declared_models.get(metadata_key, {}).get("features")
+            model = models.get(key)
+            if declared != features:
+                raise ValueError(f"{metadata_key} metadata does not match the prediction API schema.")
+            if model is not None and getattr(model, "n_features_in_", None) != len(features):
+                raise ValueError(f"{key} model input size does not match its metadata.")
+        status["tabular_metadata"] = {"available": True, "error": None}
+    except Exception as exc:
+        status["tabular_metadata"] = {"available": False, "error": type(exc).__name__}
+        logger.warning("Tabular model metadata unavailable or incompatible: %s", type(exc).__name__)
+
     try:
         models["disease_info"] = json.loads((MODEL_DIR / "disease_info.json").read_text(encoding="utf-8"))
         status["disease_info"] = {"available": True, "error": None}
@@ -86,13 +110,26 @@ def load_model_registry():
         if not classes or sorted(classes.values()) != list(range(len(classes))):
             raise ValueError("Disease class indices must be unique and contiguous.")
         import tensorflow as tf
+        declared_tensorflow_version = metadata.get("tensorflow_version")
+        if declared_tensorflow_version and declared_tensorflow_version != tf.__version__:
+            raise ValueError("Disease model TensorFlow version does not match the runtime.")
         disease_model = tf.keras.models.load_model(model_path, compile=False)
         output_shape = disease_model.output_shape
         if isinstance(output_shape, list) or output_shape[-1] != len(classes):
             raise ValueError("Disease model output does not match the class mapping.")
+        declared_input_size = metadata.get("input_size")
+        if declared_input_size is not None and (
+            not isinstance(declared_input_size, list)
+            or len(declared_input_size) != 2
+            or list(disease_model.input_shape[1:3]) != declared_input_size
+        ):
+            raise ValueError("Disease model input size does not match its metadata.")
+        preprocessing = metadata.get("preprocessing", "rescale_0_1")
+        if preprocessing not in {"mobilenet_v2", "rescale_0_1"}:
+            raise ValueError("Disease model preprocessing is unsupported.")
         models["disease_model"] = disease_model
         models["disease_classes"] = classes
-        models["disease_preprocessing"] = metadata.get("preprocessing", "rescale_0_1")
+        models["disease_preprocessing"] = preprocessing
         status["disease_detection"] = {
             "available": True, "error": None,
             "version": metadata.get("model_version", "legacy"),
@@ -203,7 +240,7 @@ async def api_error_handler(request: Request, exc: HTTPException):
 @app.get("/api/health")
 async def health(request: Request):
     status = request.app.state.model_status
-    needed = ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "disease_detection")
+    needed = ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "tabular_metadata", "disease_detection")
     ready = all(status.get(key, {}).get("available", False) for key in needed)
     return {"status": "ready" if ready else "degraded", "models": status, "database": request.app.state.database_status}
 
@@ -232,7 +269,7 @@ async def yield_prediction(request: Request):
     if model is None:
         raise http_error(503, "Yield prediction model is not available.", "MODEL_UNAVAILABLE")
     try:
-        fields = ["rainfall","soil_quality","farm_size","sunlight","fertilizer_amount"]
+        fields = ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"]
         data = payload_object(await request.json(), fields)
         features = [[number(data, field) for field in fields]]
     except (ValueError, TypeError) as exc:
@@ -257,7 +294,11 @@ async def recommend_crop(request: Request):
     try:
         fields = ["N","P","K","ph","moisture","temperature","humidity","rainfall"]
         data = payload_object(await request.json(), fields)
-        features = [[number(data, field) for field in fields]]
+        # The available crop dataset has no soil-moisture column. Keep accepting
+        # the existing API/UI field, but train and infer only on dataset features.
+        number(data, "moisture")
+        model_fields = ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"]
+        features = [[number(data, field) for field in model_fields]]
     except (ValueError, TypeError) as exc:
         raise http_error(400, str(exc), "INVALID_INPUT")
     try:
@@ -361,16 +402,28 @@ async def chat(request: Request):
 
 @app.get("/api/climate-data")
 async def climate_data():
-    if not CLIMATE_DATA_PATH.is_file():
-        raise http_error(503, "Climate dataset is not configured.", "DATASET_UNAVAILABLE")
     try:
-        frame = await run_in_threadpool(pd.read_csv, CLIMATE_DATA_PATH)
         cols = ["Year","Average_Temperature_C","Total_Precipitation_mm","CO2_Emissions_MT"]
-        missing = [c for c in cols if c not in frame.columns]
-        if missing:
-            raise ValueError("Climate dataset is missing columns: " + ", ".join(missing))
-        grouped = frame.groupby("Year")[cols[1:]].mean().reset_index()
-        return grouped.replace({np.nan: None}).to_dict(orient="records")
+        if CLIMATE_DATA_PATH.is_file():
+            frame = await run_in_threadpool(pd.read_csv, CLIMATE_DATA_PATH)
+            missing = [c for c in cols if c not in frame.columns]
+            if missing:
+                raise ValueError("Climate dataset is missing columns: " + ", ".join(missing))
+            grouped = frame.groupby("Year")[cols[1:]].mean().reset_index()
+            return grouped.replace({np.nan: None}).to_dict(orient="records")
+
+        summary_path = BACKEND_DIR / "climate_summary.json"
+        if not summary_path.is_file():
+            raise http_error(503, "Climate dataset is not configured.", "DATASET_UNAVAILABLE")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        if not isinstance(summary, list) or any(
+            not isinstance(row, dict) or any(column not in row for column in cols)
+            for row in summary
+        ):
+            raise ValueError("Climate summary has an invalid schema.")
+        return summary
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Climate dataset could not be processed")
         raise http_error(500, "Climate data could not be processed.", "DATASET_INVALID")

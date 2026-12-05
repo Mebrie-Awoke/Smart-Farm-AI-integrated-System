@@ -1,0 +1,45 @@
+{
+  "model_version": "2.0",
+  "scikit_learn_version": "1.8.0",
+  "models": {
+    "fertilizer": {
+      "features": [
+        "Temparature",
+        "Humidity",
+        "Moisture",
+        "Soil Type",
+        "Crop Type",
+        "Nitrogen",
+        "Potassium",
+        "Phosphorous"
+      ],
+      "target": "Fertilizer Name",
+      "dataset": "Fertilizer Prediction.csv"
+    },
+    "crop_recommendation": {
+      "features": [
+        "N",
+        "P",
+        "K",
+        "ph",
+        "temperature",
+        "humidity",
+        "rainfall"
+      ],
+      "target": "label",
+      "dataset": "Crop_recommendation.csv"
+    },
+    "yield_prediction": {
+      "features": [
+        "rainfall",
+        "soil_quality",
+        "farm_size",
+        "sunlight",
+        "fertilizer_amount"
+      ],
+      "target": "crop_yield",
+      "dataset": "crop_yield_data.csv",
+      "note": "The supplied Smart_Farming_Crop_Yield_2024.csv lacks farm size and fertilizer quantity, so the existing yield model is retained rather than retrained on unrelated columns."
+    }
+  }
+}

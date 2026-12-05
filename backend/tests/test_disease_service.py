@@ -58,6 +58,19 @@ class DiseaseServiceTests(unittest.TestCase):
         self.assertAlmostEqual(float(model.seen_batch.max()), 180 / 255, places=4)
         self.assertEqual(result["advice"], "Keep monitoring.")
 
+    def test_prediction_resizes_to_model_input_shape(self):
+        model = FakeDiseaseModel([0.95, 0.05])
+        model.input_shape = (None, 96, 96, 3)
+
+        predict_leaf_disease(
+            png_upload(),
+            model,
+            {"Healthy": 0, "Blight": 1},
+            {},
+        )
+
+        self.assertEqual(model.seen_batch.shape, (1, 96, 96, 3))
+
     def test_low_confidence_prediction_is_reported_as_uncertain(self):
         model = FakeDiseaseModel([0.52, 0.48])
         result = predict_leaf_disease(

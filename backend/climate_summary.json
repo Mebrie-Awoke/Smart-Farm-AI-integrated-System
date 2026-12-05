@@ -1,0 +1,212 @@
+[
+  {
+    "Year": 1990,
+    "Average_Temperature_C": 15.555679999999994,
+    "Total_Precipitation_mm": 1606.037440000001,
+    "CO2_Emissions_MT": 14.898239999999996
+  },
+  {
+    "Year": 1991,
+    "Average_Temperature_C": 14.803312101910826,
+    "Total_Precipitation_mm": 1594.7742993630582,
+    "CO2_Emissions_MT": 15.40028662420382
+  },
+  {
+    "Year": 1992,
+    "Average_Temperature_C": 15.083138686131386,
+    "Total_Precipitation_mm": 1602.6408394160578,
+    "CO2_Emissions_MT": 14.898503649635026
+  },
+  {
+    "Year": 1993,
+    "Average_Temperature_C": 15.672295719844351,
+    "Total_Precipitation_mm": 1674.9926459143978,
+    "CO2_Emissions_MT": 15.020077821011675
+  },
+  {
+    "Year": 1994,
+    "Average_Temperature_C": 16.174098360655737,
+    "Total_Precipitation_mm": 1552.384262295082,
+    "CO2_Emissions_MT": 15.874360655737696
+  },
+  {
+    "Year": 1995,
+    "Average_Temperature_C": 14.972202166064985,
+    "Total_Precipitation_mm": 1611.994007220216,
+    "CO2_Emissions_MT": 15.882093862815895
+  },
+  {
+    "Year": 1996,
+    "Average_Temperature_C": 14.048000000000009,
+    "Total_Precipitation_mm": 1568.6395932203393,
+    "CO2_Emissions_MT": 15.658711864406788
+  },
+  {
+    "Year": 1997,
+    "Average_Temperature_C": 15.99358885017421,
+    "Total_Precipitation_mm": 1639.2574912891994,
+    "CO2_Emissions_MT": 14.842648083623704
+  },
+  {
+    "Year": 1998,
+    "Average_Temperature_C": 15.779330543933053,
+    "Total_Precipitation_mm": 1596.8906694560667,
+    "CO2_Emissions_MT": 14.806652719665268
+  },
+  {
+    "Year": 1999,
+    "Average_Temperature_C": 15.250656716417922,
+    "Total_Precipitation_mm": 1563.5580298507473,
+    "CO2_Emissions_MT": 15.745910447761187
+  },
+  {
+    "Year": 2000,
+    "Average_Temperature_C": 16.007218309859166,
+    "Total_Precipitation_mm": 1514.4588028169019,
+    "CO2_Emissions_MT": 16.313028169014093
+  },
+  {
+    "Year": 2001,
+    "Average_Temperature_C": 15.81719999999999,
+    "Total_Precipitation_mm": 1639.1127666666669,
+    "CO2_Emissions_MT": 16.49266666666665
+  },
+  {
+    "Year": 2002,
+    "Average_Temperature_C": 15.097820069204154,
+    "Total_Precipitation_mm": 1579.9466435986158,
+    "CO2_Emissions_MT": 14.172733564013846
+  },
+  {
+    "Year": 2003,
+    "Average_Temperature_C": 15.03624561403509,
+    "Total_Precipitation_mm": 1653.6361403508774,
+    "CO2_Emissions_MT": 14.656350877192986
+  },
+  {
+    "Year": 2004,
+    "Average_Temperature_C": 14.373257328990235,
+    "Total_Precipitation_mm": 1655.3332247556998,
+    "CO2_Emissions_MT": 14.888469055374603
+  },
+  {
+    "Year": 2005,
+    "Average_Temperature_C": 14.692218181818168,
+    "Total_Precipitation_mm": 1622.8513090909096,
+    "CO2_Emissions_MT": 15.914036363636372
+  },
+  {
+    "Year": 2006,
+    "Average_Temperature_C": 15.711439999999989,
+    "Total_Precipitation_mm": 1617.708519999999,
+    "CO2_Emissions_MT": 14.304160000000005
+  },
+  {
+    "Year": 2007,
+    "Average_Temperature_C": 15.466335877862592,
+    "Total_Precipitation_mm": 1705.157480916032,
+    "CO2_Emissions_MT": 15.71068702290077
+  },
+  {
+    "Year": 2008,
+    "Average_Temperature_C": 14.610068259385663,
+    "Total_Precipitation_mm": 1723.023583617747,
+    "CO2_Emissions_MT": 14.617679180887373
+  },
+  {
+    "Year": 2009,
+    "Average_Temperature_C": 14.734771929824552,
+    "Total_Precipitation_mm": 1623.4987368421048,
+    "CO2_Emissions_MT": 15.043087719298239
+  },
+  {
+    "Year": 2010,
+    "Average_Temperature_C": 14.658007117437714,
+    "Total_Precipitation_mm": 1554.3688256227754,
+    "CO2_Emissions_MT": 15.330711743772246
+  },
+  {
+    "Year": 2011,
+    "Average_Temperature_C": 14.751904761904754,
+    "Total_Precipitation_mm": 1518.004029304029,
+    "CO2_Emissions_MT": 15.292783882783883
+  },
+  {
+    "Year": 2012,
+    "Average_Temperature_C": 15.71495207667731,
+    "Total_Precipitation_mm": 1580.9430031948893,
+    "CO2_Emissions_MT": 15.114856230031949
+  },
+  {
+    "Year": 2013,
+    "Average_Temperature_C": 16.38744262295081,
+    "Total_Precipitation_mm": 1625.3897704918045,
+    "CO2_Emissions_MT": 15.2844918032787
+  },
+  {
+    "Year": 2014,
+    "Average_Temperature_C": 14.116868327402138,
+    "Total_Precipitation_mm": 1624.820071174378,
+    "CO2_Emissions_MT": 14.367153024911024
+  },
+  {
+    "Year": 2015,
+    "Average_Temperature_C": 15.591802721088435,
+    "Total_Precipitation_mm": 1604.8833673469378,
+    "CO2_Emissions_MT": 14.706870748299322
+  },
+  {
+    "Year": 2016,
+    "Average_Temperature_C": 15.99286689419794,
+    "Total_Precipitation_mm": 1594.9415699658707,
+    "CO2_Emissions_MT": 15.234641638225263
+  },
+  {
+    "Year": 2017,
+    "Average_Temperature_C": 15.850145454545459,
+    "Total_Precipitation_mm": 1651.7483636363636,
+    "CO2_Emissions_MT": 14.84232727272726
+  },
+  {
+    "Year": 2018,
+    "Average_Temperature_C": 16.369522058823527,
+    "Total_Precipitation_mm": 1648.5788970588235,
+    "CO2_Emissions_MT": 15.96411764705883
+  },
+  {
+    "Year": 2019,
+    "Average_Temperature_C": 14.994889589905375,
+    "Total_Precipitation_mm": 1625.1566876971606,
+    "CO2_Emissions_MT": 15.86596214511041
+  },
+  {
+    "Year": 2020,
+    "Average_Temperature_C": 14.707877697841719,
+    "Total_Precipitation_mm": 1582.8316906474815,
+    "CO2_Emissions_MT": 15.647446043165457
+  },
+  {
+    "Year": 2021,
+    "Average_Temperature_C": 14.882739726027395,
+    "Total_Precipitation_mm": 1635.4613356164386,
+    "CO2_Emissions_MT": 14.974143835616443
+  },
+  {
+    "Year": 2022,
+    "Average_Temperature_C": 14.832326388888882,
+    "Total_Precipitation_mm": 1661.8736805555554,
+    "CO2_Emissions_MT": 14.93930555555557
+  },
+  {
+    "Year": 2023,
+    "Average_Temperature_C": 14.897823129251679,
+    "Total_Precipitation_mm": 1588.6082993197278,
+    "CO2_Emissions_MT": 15.174897959183676
+  },
+  {
+    "Year": 2024,
+    "Average_Temperature_C": 15.005693950177934,
+    "Total_Precipitation_mm": 1582.2570818505337,
+    "CO2_Emissions_MT": 15.395871886120993
+  }
+]

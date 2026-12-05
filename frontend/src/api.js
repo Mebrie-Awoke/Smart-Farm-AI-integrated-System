@@ -1,5 +1,5 @@
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || "").trim();
-const API_BASE = (configuredApiBase || "/api").replace(/\\/$/, "");
+const API_BASE = (configuredApiBase || "/api").replace(/\/$/, "");
 
 export async function apiRequest(path, options = {}) {
   if (import.meta.env.PROD && !configuredApiBase) {

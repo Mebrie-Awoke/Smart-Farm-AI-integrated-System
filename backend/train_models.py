@@ -1,7 +1,4 @@
-"""Train tabular SmartFarm models and save evaluation reports.
-
-Dataset root defaults to backend/data/raw. Override with SMARTFARM_DATA_DIR.
-"""
+"""Train tabular SmartFarm models from the committed project's source datasets."""
 from __future__ import annotations
 
 import json
@@ -27,8 +24,19 @@ from sklearn.preprocessing import LabelEncoder
 
 BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(BACKEND_DIR / ".env")
-DATA_DIR = Path(os.getenv("SMARTFARM_DATA_DIR", BACKEND_DIR / "data" / "raw"))
-MODEL_DIR = Path(os.getenv("SMARTFARM_MODEL_DIR", BACKEND_DIR))
+
+
+def configured_path(name: str, default: Path) -> Path:
+    value = Path(os.getenv(name, str(default)))
+    return value.resolve() if value.is_absolute() else (BACKEND_DIR / value).resolve()
+
+
+DEFAULT_DATA_DIR = BACKEND_DIR / "Datasets"
+DATA_DIR = configured_path("SMARTFARM_DATA_DIR", DEFAULT_DATA_DIR)
+if not DATA_DIR.is_dir() and DEFAULT_DATA_DIR.is_dir():
+    print(f"Configured data directory is unavailable; using {DEFAULT_DATA_DIR}.")
+    DATA_DIR = DEFAULT_DATA_DIR
+MODEL_DIR = configured_path("SMARTFARM_MODEL_DIR", BACKEND_DIR)
 RANDOM_STATE = 42
 TEST_SIZE = 0.20
 
@@ -37,6 +45,16 @@ def save_pickle(value, filename: str):
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     with (MODEL_DIR / filename).open("wb") as file:
         pickle.dump(value, file)
+
+
+def dataset_file(filename: str) -> Path:
+    candidates = [DATA_DIR / filename, DEFAULT_DATA_DIR / filename]
+    for candidate in dict.fromkeys(candidates):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        f"Dataset file {filename!r} was not found under {DATA_DIR} or {DEFAULT_DATA_DIR}."
+    )
 
 
 def split_classifier(X, y):
@@ -75,13 +93,20 @@ def evaluate_classifier(model, X_test, y_test, labels, name):
 
 
 def train_fertilizer():
-    path = DATA_DIR / "Soil" / "data_core.csv"
+    path = dataset_file("Fertilizer Prediction.csv")
     df = pd.read_csv(path)
+    df.columns = df.columns.str.strip()
     required = [
         "Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type",
         "Nitrogen", "Potassium", "Phosphorous", "Fertilizer Name",
     ]
     df = df.dropna(subset=required).copy()
+    numeric_features = [
+        "Temparature", "Humidity", "Moisture", "Nitrogen", "Potassium", "Phosphorous",
+    ]
+    for column in numeric_features:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    df = df.dropna(subset=numeric_features)
     soil_encoder = LabelEncoder()
     crop_encoder = LabelEncoder()
     df["Soil Type"] = soil_encoder.fit_transform(df["Soil Type"].astype(str))
@@ -90,7 +115,9 @@ def train_fertilizer():
         "Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type",
         "Nitrogen", "Potassium", "Phosphorous",
     ]
-    X_train, X_test, y_train, y_test = split_classifier(df[features], df["Fertilizer Name"])
+    X_train, X_test, y_train, y_test = split_classifier(
+        df[features].to_numpy(dtype=float), df["Fertilizer Name"].to_numpy()
+    )
     model = RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE, class_weight="balanced")
     model.fit(X_train, y_train)
     save_pickle(model, "fertilizer_model.pkl")
@@ -100,13 +127,18 @@ def train_fertilizer():
 
 
 def train_crop_recommendation():
-    path = DATA_DIR / "Crop Recommendation" / "crop_remmendation_dataset.csv"
+    path = dataset_file("Crop_recommendation.csv")
     df = pd.read_csv(path)
-    features = ["N", "P", "K", "Soil_pH", "Soil_Moisture", "Temperature", "Humidity", "Rainfall"]
-    df = df.dropna(subset=features + ["Recommended_Crop"]).copy()
+    features = ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"]
+    df = df.dropna(subset=features + ["label"]).copy()
+    for column in features:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    df = df.dropna(subset=features)
     encoder = LabelEncoder()
-    y = encoder.fit_transform(df["Recommended_Crop"].astype(str))
-    X_train, X_test, y_train, y_test = split_classifier(df[features], y)
+    y = encoder.fit_transform(df["label"].astype(str))
+    X_train, X_test, y_train, y_test = split_classifier(
+        df[features].to_numpy(dtype=float), y
+    )
     model = RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE, class_weight="balanced")
     model.fit(X_train, y_train)
     save_pickle(model, "crop_recommendation_model.pkl")
@@ -115,12 +147,47 @@ def train_crop_recommendation():
 
 
 def train_yield():
-    path = DATA_DIR / "Crop Recommendation" / "crop_yield_data.csv"
+    existing_model = MODEL_DIR / "yield_model.pkl"
+    candidates = [
+        DATA_DIR / "Crop Recommendation" / "crop_yield_data.csv",
+        DATA_DIR / "crop_yield_data.csv",
+        DEFAULT_DATA_DIR / "Crop Recommendation" / "crop_yield_data.csv",
+        DEFAULT_DATA_DIR / "crop_yield_data.csv",
+    ]
+    path = next((candidate for candidate in dict.fromkeys(candidates) if candidate.is_file()), None)
+    if path is None:
+        if not existing_model.is_file():
+            raise FileNotFoundError(
+                "No compatible yield-training CSV or existing yield_model.pkl is available."
+            )
+        return {
+            "status": "retained_existing",
+            "reason": "No yield dataset with the existing API's five input fields was supplied; the available 2024 dataset lacks farm size and fertilizer quantity.",
+        }
+
     df = pd.read_csv(path)
-    features = ["rainfall_mm", "soil_quality_index", "farm_size_hectares", "sunlight_hours", "fertilizer_kg"]
-    df = df.dropna(subset=features + ["crop_yield"]).copy()
+    features = ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"]
+    target = "crop_yield"
+    missing = [column for column in features + [target] if column not in df.columns]
+    if missing:
+        if not existing_model.is_file():
+            raise FileNotFoundError(
+                f"{path.name} is incompatible and the existing yield_model.pkl is missing."
+            )
+        return {
+            "status": "retained_existing",
+            "reason": (
+                f"{path.name} is incompatible with the existing prediction form; "
+                f"missing columns: {', '.join(missing)}. Existing yield model was retained."
+            ),
+        }
+    df = df.dropna(subset=features + [target]).copy()
+    for column in features + [target]:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    df = df.dropna(subset=features + [target])
     X_train, X_test, y_train, y_test = train_test_split(
-        df[features], df["crop_yield"], test_size=TEST_SIZE, random_state=RANDOM_STATE
+        df[features].to_numpy(dtype=float), df[target].to_numpy(dtype=float),
+        test_size=TEST_SIZE, random_state=RANDOM_STATE
     )
     model = RandomForestRegressor(n_estimators=200, random_state=RANDOM_STATE)
     model.fit(X_train, y_train)
@@ -137,6 +204,24 @@ def train_yield():
 
 def main():
     reports = {}
+    model_contracts = {
+        "fertilizer": {
+            "features": ["Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type", "Nitrogen", "Potassium", "Phosphorous"],
+            "target": "Fertilizer Name",
+            "dataset": "Fertilizer Prediction.csv",
+        },
+        "crop_recommendation": {
+            "features": ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"],
+            "target": "label",
+            "dataset": "Crop_recommendation.csv",
+        },
+        "yield_prediction": {
+            "features": ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"],
+            "target": "crop_yield",
+            "dataset": "crop_yield_data.csv",
+            "note": "The supplied Smart_Farming_Crop_Yield_2024.csv lacks farm size and fertilizer quantity, so the existing yield model is retained rather than retrained on unrelated columns.",
+        },
+    }
     jobs = [
         ("fertilizer", train_fertilizer),
         ("crop_recommendation", train_crop_recommendation),
@@ -144,7 +229,12 @@ def main():
     ]
     for name, train in jobs:
         try:
-            reports[name] = {"status": "completed", "metrics": train()}
+            result = train()
+            if isinstance(result, dict) and result.get("status") == "retained_existing":
+                reports[name] = result
+                print(f"{name} model retained: {result['reason']}")
+            else:
+                reports[name] = {"status": "completed", "metrics": result}
         except Exception as exc:
             reports[name] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
             print(f"{name} training failed: {exc}")
@@ -157,11 +247,22 @@ def main():
                 "test_size": TEST_SIZE,
                 "scikit_learn_version": sklearn.__version__,
                 "models": reports,
-                "note": "Metrics are from held-out test splits created during this training run.",
+                "note": "Metrics are from held-out splits for models trained in this run; retained models are identified by their status.",
             },
             file,
             indent=2,
         )
+    (MODEL_DIR / "tabular_model_metadata.json").write_text(
+        json.dumps(
+            {
+                "model_version": "2.0",
+                "scikit_learn_version": sklearn.__version__,
+                "models": model_contracts,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     if any(item["status"] == "failed" for item in reports.values()):
         raise SystemExit("One or more model training jobs failed. See tabular_model_metrics.json.")
 

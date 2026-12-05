@@ -1,12 +1,35 @@
 {
-  "model_name": "legacy_mobilenetv2_leaf_classifier",
-  "model_version": "1.0-legacy",
-  "preprocessing": "rescale_0_1",
+  "model_name": "MobileNetV2 transfer-learning leaf classifier",
+  "model_version": "2.0",
+  "tensorflow_version": "2.19.1",
+  "model_file": "disease_model_v2.keras",
+  "class_mapping_file": "class_indices_v2.json",
+  "preprocessing": "mobilenet_v2",
   "input_size": [
-    224,
-    224
+    96,
+    96
   ],
-  "class_mapping_file": "class_indices.json",
-  "note": "This metadata preserves compatibility with the committed model trained using rescale=1./255. Newly trained models should use MobileNetV2 preprocess_input and write matching metadata.",
-  "model_file": "disease_model.h5"
+  "training_samples": 7600,
+  "epochs_trained": 5,
+  "batch_size": 64,
+  "max_samples_per_class": 200,
+  "evaluation_split": "validation",
+  "validation_samples": 7600,
+  "test_samples": 0,
+  "validation_metrics": {
+    "accuracy": 0.8994736842105263,
+    "macro_avg": {
+      "precision": 0.9003727830145246,
+      "recall": 0.8994736842105261,
+      "f1-score": 0.8984534882712167,
+      "support": 7600.0
+    },
+    "weighted_avg": {
+      "precision": 0.9003727830145246,
+      "recall": 0.8994736842105263,
+      "f1-score": 0.8984534882712164,
+      "support": 7600.0
+    }
+  },
+  "test_metrics": null
 }

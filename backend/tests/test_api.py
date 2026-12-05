@@ -176,19 +176,19 @@ class SmartFarmApiTests(unittest.TestCase):
         self.models["recommendation_encoder"] = FakeRecommendationEncoder()
 
         response = self.client.post("/api/predict/recommend-crop", json={
-            "N": 90, "P": 42, "K": 43, "ph": 6.5, "moisture": 40,
-            "temperature": 20.8, "humidity": 82, "rainfall": 202.9,
+            "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "ph": 6.5, "rainfall": 202.9,
         })
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"prediction": "rice"})
         self.assertEqual(model.features, [[90, 42, 43, 6.5, 20.8, 82, 202.9]])
 
-        invalid_moisture = self.client.post("/api/predict/recommend-crop", json={
-            "N": 90, "P": 42, "K": 43, "ph": 6.5, "moisture": "wet",
-            "temperature": 20.8, "humidity": 82, "rainfall": 202.9,
+        missing_ph = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "rainfall": 202.9,
         })
-        self.assertEqual(invalid_moisture.status_code, 400)
+        self.assertEqual(missing_ph.status_code, 400)
 
     def test_yield_prediction_persists_inputs_result_and_utc_timestamp(self):
         model = FakePredictionModel(12.3456)

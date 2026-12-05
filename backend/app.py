@@ -307,7 +307,11 @@ async def history(request: Request, limit: int = 50):
     if collection is None:
         raise http_error(503, "Prediction history is unavailable because MongoDB is not connected.", "DATABASE_UNAVAILABLE")
     limit = max(1, min(limit, 100))
-    items = await collection.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(length=limit)
+    try:
+        items = await collection.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(length=limit)
+    except Exception:
+        logger.exception("Could not read prediction history from MongoDB")
+        raise http_error(503, "Prediction history is temporarily unavailable.", "DATABASE_UNAVAILABLE")
     for item in items:
         if isinstance(item.get("created_at"), datetime):
             item["created_at"] = item["created_at"].isoformat()

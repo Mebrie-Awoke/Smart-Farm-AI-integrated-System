@@ -175,8 +175,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if v.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# Keep configured origins and always allow the deployed Vercel production frontend.
+# CORS_ORIGINS on Render can add more domains without accidentally removing this one.
+configured_origins = [
+    value.strip()
+    for value in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if value.strip()
+]
+origins = list(dict.fromkeys([*configured_origins, "https://smartfarme.vercel.app"]))
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.exception_handler(HTTPException)
 async def api_error_handler(request: Request, exc: HTTPException):

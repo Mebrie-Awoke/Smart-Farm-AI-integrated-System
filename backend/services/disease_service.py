@@ -26,15 +26,20 @@ class DiseaseModelUnavailable(RuntimeError):
     """Raised when the disease model is not ready for inference."""
 
 
-def _read_leaf_image(uploaded_file: Any) -> np.ndarray:
+def _read_leaf_image(uploaded_file: Any, max_image_bytes: int = MAX_IMAGE_BYTES) -> np.ndarray:
     if uploaded_file is None or not getattr(uploaded_file, "filename", ""):
         raise ImageValidationError("Please select a plant-leaf image.")
 
-    raw = uploaded_file.read(MAX_IMAGE_BYTES + 1)
+    if max_image_bytes < 1:
+        raise ValueError("max_image_bytes must be at least 1 byte.")
+
+    raw = uploaded_file.read(max_image_bytes + 1)
     if not raw:
         raise ImageValidationError("The uploaded image is empty.")
     if len(raw) > MAX_IMAGE_BYTES:
-        raise ImageValidationError("Image is too large. Maximum upload size is 8 MB.")
+        limit_mb = max_image_bytes / (1024 * 1024)
+        limit_label = f"{limit_mb:g} MB" if limit_mb >= 1 else f"{max_image_bytes} bytes"
+        raise ImageValidationError(f"Image is too large. Maximum upload size is {limit_label}.")
 
     try:
         with Image.open(BytesIO(raw)) as source:
@@ -61,6 +66,7 @@ def predict_leaf_disease(
     disease_info: dict[str, dict[str, str]],
     preprocessing: str = "rescale_0_1",
     minimum_confidence: float = 0.50,
+    max_image_bytes: int = MAX_IMAGE_BYTES,
 ) -> dict[str, Any]:
     """Run one image through the trained classifier and return safe guidance."""
     if not 0.0 <= minimum_confidence <= 1.0:
@@ -68,7 +74,7 @@ def predict_leaf_disease(
     if model is None or not class_indices:
         raise DiseaseModelUnavailable("Plant disease detection model is not available.")
 
-    image = _read_leaf_image(uploaded_file)
+    image = _read_leaf_image(uploaded_file, max_image_bytes=max_image_bytes)
     batch = np.expand_dims(image, axis=0)
 
     if preprocessing == "mobilenet_v2":

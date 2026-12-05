@@ -1,6 +1,7 @@
 """FastAPI smoke tests for stable API contracts."""
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import app as smartfarm
@@ -51,6 +52,33 @@ class FakeMongoClient:
 
     def close(self):
         self.closed = True
+
+
+class FakeHistoryCursor:
+    def __init__(self, documents, error=None):
+        self.documents = documents
+        self.error = error
+        self.maximum = 50
+
+    def sort(self, field, direction):
+        return self
+
+    def limit(self, maximum):
+        self.maximum = maximum
+        return self
+
+    async def to_list(self, length):
+        if self.error:
+            raise self.error
+        return self.documents[:min(length, self.maximum)]
+
+
+class FakeHistoryCollection:
+    def __init__(self, documents=None, error=None):
+        self.cursor = FakeHistoryCursor(documents or [], error)
+
+    def find(self, query, projection):
+        return self.cursor
 
 
 class FakePredictionCollection:
@@ -195,6 +223,31 @@ class SmartFarmApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 413)
         self.assertEqual(response.json()["code"], "IMAGE_TOO_LARGE")
+
+    def test_history_endpoint_returns_recent_items_for_valid_key(self):
+        created_at = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
+        self.client.app.state.prediction_collection = FakeHistoryCollection([
+            {"type": "yield", "created_at": created_at, "result": {"prediction": 4.2}}
+        ])
+        with patch.dict("os.environ", {"HISTORY_API_KEY": "test-secret"}):
+            response = self.client.get(
+                "/api/history?limit=5",
+                headers={"X-History-Key": "test-secret"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
+        self.assertEqual(response.json()["items"][0]["type"], "yield")
+        self.assertEqual(response.json()["items"][0]["created_at"], created_at.isoformat())
+
+    def test_history_database_read_failure_returns_503(self):
+        self.client.app.state.prediction_collection = FakeHistoryCollection(error=RuntimeError("database offline"))
+        with patch.dict("os.environ", {"HISTORY_API_KEY": "test-secret"}):
+            response = self.client.get(
+                "/api/history",
+                headers={"X-History-Key": "test-secret"},
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "DATABASE_UNAVAILABLE")
 
     def test_history_endpoint_rejects_missing_key(self):
         response = self.client.get("/api/history")

@@ -1,4 +1,4 @@
-name: Backend quality checks
+name: Smart Farm backend and frontend quality checks
 
 on:
   push:

@@ -26,7 +26,7 @@ pip install -r backend/requirements.txt
 
 Copy `backend/.env.example` to `backend/.env`, then configure the MongoDB Atlas URI, a private history key, and (if using the assistant) a Groq API key. Never commit `.env`.
 
-Training sources are intentionally excluded from Git and deployment. The existing local `backend/Datasets/` files remain available for this checkout; after a fresh clone, place the source CSVs and disease `train/` and `valid/` class folders there before retraining. The small climate response summary is committed so the climate chart works without deploying the raw CSV.
+Training sources are intentionally excluded from Git and deployment. To retrain from a fresh clone, provide local source CSVs and disease `train/` and `valid/` class folders, or point the training scripts at equivalent local copies. The small climate response summary is committed so the climate chart works without deploying the raw CSV. The committed model files are ready for inference, so local datasets are not needed to run the application.
 
 ### Train models
 
@@ -41,7 +41,7 @@ python backend/train_disease_model.py
 
 The disease trainer reads real images from the supplied `train/` and `valid/` class folders without generating augmented samples. To keep CPU training practical, it deterministically samples up to 200 evenly spaced filenames per class from each split by default; set `DISEASE_MAX_SAMPLES_PER_CLASS=0` to use every image. It writes the model, class mapping, and preprocessing/evaluation metadata to `backend/`. This dataset has 38 classes and replaces the older 42-class mapping. Training uses 96 × 96 inputs, and inference resizes to the model's declared input size. The default is five epochs; set `DISEASE_EPOCHS` or `DISEASE_BATCH_SIZE` to adjust local resource use. You can point to another local copy with `SMARTFARM_DISEASE_DATA_DIR`. Do not upload the image archive to the application or GitHub.
 
-Training writes the artifacts loaded by the API. Run the training commands before starting the backend if you need to regenerate them.
+Training writes the artifacts loaded by the API. Run these commands only when you have supplied the required local training data and want to regenerate the committed inference artifacts.
 
 ```bash
 cd backend
@@ -105,11 +105,12 @@ The frontend now reports a clear configuration error if this production API URL 
 
 ## Tests
 
-Run backend tests from the repository root:
+Run backend tests from the backend directory:
 
 ```bash
-python -m compileall -q backend
-python -m unittest discover -s backend/tests -v
+cd backend
+python -m compileall -q .
+python -m unittest discover -s tests -v
 ```
 
 Build the frontend:

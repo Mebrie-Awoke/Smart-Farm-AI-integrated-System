@@ -12,6 +12,7 @@ backend/Datasets/
 backend/data/raw/
 backend/data/crop_disease/
 backend/data/climate/
+backend/Datasets/
 
 # Intermediate training checkpoint
 backend/disease_model_best.keras

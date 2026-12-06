@@ -2,7 +2,7 @@
 
 **Live application:** [https://smartfarme.vercel.app/](https://smartfarme.vercel.app/)
 
-Smart Farm AI is an agricultural decision-support prototype combining tabular machine learning and image classification. It supports crop recommendation, fertilizer recommendation, yield estimation, plant disease screening, crop cultivation guidance, a Groq-powered Farm Assistant, and historical climate visualization.
+Smart Farm AI is an agricultural decision-support prototype combining tabular machine learning and image classification. It supports crop recommendation, fertilizer recommendation, plant disease screening, crop cultivation guidance, a Groq-powered Farm Assistant, and historical climate visualization.
 
 The project is a prototype, not a substitute for agronomists or agricultural extension services. Predictions depend on the quality and representativeness of the training data.
 
@@ -10,7 +10,7 @@ The project is a prototype, not a substitute for agronomists or agricultural ext
 - **Backend:** FastAPI + Uvicorn
 - **Database:** MongoDB Atlas for prediction history
 - **Frontend:** React + Vite (web)
-- **ML:** scikit-learn models for fertilizer, crop, and yield predictions; a TensorFlow plant-disease classifier with its class mapping and preprocessing metadata.
+- **ML:** scikit-learn models for fertilizer and crop recommendations; a TensorFlow plant-disease classifier with its class mapping and preprocessing metadata.
 
 ## Local setup
 
@@ -37,7 +37,7 @@ python backend/train_models.py
 python backend/train_disease_model.py
 ```
 
-`train_models.py` uses the real CSV schemas in `backend/Datasets/`. It trims the extra whitespace in the fertilizer CSV header, trains crop recommendation with the seven numeric columns actually present (the existing UI's soil-moisture field remains accepted by the API but is not part of that dataset/model), and writes model metadata and held-out metrics. The available yield CSV has no farm-size or fertilizer-quantity columns required by the existing yield form, so the existing five-input yield model is retained rather than retrained on unrelated or invented features. To retrain it, supply a genuine compatible `crop_yield_data.csv` with `rainfall`, `soil_quality`, `farm_size`, `sunlight`, `fertilizer_amount`, and `crop_yield` columns under `SMARTFARM_DATA_DIR`.
+`train_models.py` uses the real CSV schemas in `backend/Datasets/`. It trims the extra whitespace in the fertilizer CSV header, trains crop recommendation with the seven numeric columns actually present (the existing UI's soil-moisture field remains accepted by the API but is not part of that dataset/model), and writes model metadata and held-out metrics for the crop and fertilizer classifiers. Model artifacts are validated against their feature metadata when the API starts.
 
 The disease trainer reads real images from the supplied `train/` and `valid/` class folders without generating augmented samples. To keep CPU training practical, it deterministically samples up to 200 evenly spaced filenames per class from each split by default; set `DISEASE_MAX_SAMPLES_PER_CLASS=0` to use every image. It writes the model, class mapping, and preprocessing/evaluation metadata to `backend/`. This dataset has 38 classes and replaces the older 42-class mapping. Training uses 96 × 96 inputs, and inference resizes to the model's declared input size. The default is five epochs; set `DISEASE_EPOCHS` or `DISEASE_BATCH_SIZE` to adjust local resource use. You can point to another local copy with `SMARTFARM_DISEASE_DATA_DIR`. Do not upload the image archive to the application or GitHub.
 
@@ -128,7 +128,6 @@ npm run build
 | GET | `/api/health` | Model and database readiness |
 | POST | `/api/predict/recommend-crop` | Crop recommendation |
 | POST | `/api/predict/fertilizer` | Fertilizer recommendation |
-| POST | `/api/predict/yield` | Yield estimation |
 | POST | `/api/predict/disease` | Leaf image screening (multipart field: `image`) |
 | GET | `/api/history` | Recent prediction history (requires `X-History-Key`) |
 | GET | `/api/guide?crop=rice` | Crop cultivation guide |
@@ -146,7 +145,7 @@ Prediction history stores prediction type, input values, result, and UTC timesta
 
 Raw training datasets are ignored by Git and should remain outside deployment images. Keep the existing local `backend/Datasets/` tree for training; use `SMARTFARM_DATA_DIR` and `SMARTFARM_DISEASE_DATA_DIR` to point at equivalent local copies. The climate chart reads `backend/climate_summary.json` by default, generated from the supplied climate CSV, and can still aggregate a configured CSV through `SMARTFARM_CLIMATE_DATA`.
 
-The API checks tabular metadata against model input dimensions and checks disease model output dimensions against the saved class mapping. A missing or incompatible artifact is reported as unavailable by `/api/health`; train the models locally and deploy the resulting inference files and metadata together. The yield model is intentionally retained until a compatible yield-training dataset is available; the supplied 2024 yield dataset does not contain two of the fields required by the existing prediction form.
+The API checks tabular metadata against model input dimensions and checks disease model output dimensions against the saved class mapping. It also rejects non-finite or implausible soil and climate inputs before inference. A missing or incompatible artifact is reported as unavailable by `/api/health`; train the models locally and deploy the resulting inference files and metadata together.
 
 ## Responsible use
 

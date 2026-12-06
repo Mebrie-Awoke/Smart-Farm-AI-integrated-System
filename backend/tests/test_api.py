@@ -102,7 +102,7 @@ class FakePredictionCollection:
 class SmartFarmApiTests(unittest.TestCase):
     def setUp(self):
         models = {
-            "fertilizer": None, "yield": None, "crop_recommendation": None,
+            "fertilizer": None, "crop_recommendation": None,
             "soil_encoder": None, "crop_encoder": None, "recommendation_encoder": None,
             "disease_model": None, "disease_classes": {}, "disease_info": {},
             "disease_preprocessing": "rescale_0_1",
@@ -155,11 +155,12 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.json()["status"], "degraded")
         self.assertIn("database", response.json())
 
-    def test_missing_model_returns_unavailable_error(self):
-        response = self.client.post("/api/predict/yield", json={
-            "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50,
-        })
+    def test_yield_prediction_route_is_removed(self):
+        response = self.client.post("/api/predict/yield", json={})
+        self.assertEqual(response.status_code, 404)
+
+    def test_missing_crop_model_returns_unavailable_error(self):
+        response = self.client.post("/api/predict/recommend-crop", json={})
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "MODEL_UNAVAILABLE")
 
@@ -190,38 +191,55 @@ class SmartFarmApiTests(unittest.TestCase):
         })
         self.assertEqual(missing_ph.status_code, 400)
 
-    def test_yield_prediction_persists_inputs_result_and_utc_timestamp(self):
-        model = FakePredictionModel(12.3456)
-        self.models["yield"] = model
+    def test_crop_prediction_persists_inputs_result_and_utc_timestamp(self):
+        model = FakePredictionModel(0)
+        self.models["crop_recommendation"] = model
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
         collection = FakePredictionCollection()
         self.client.app.state.prediction_collection = collection
-
-        response = self.client.post("/api/predict/yield", json={
-            "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50,
+        response = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "ph": 6.5, "rainfall": 202.9,
         })
-
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"prediction": 12.35})
-        self.assertEqual(model.features, [[100, 5, 2, 8, 50]])
+        self.assertEqual(response.json(), {"prediction": "rice"})
         self.assertEqual(len(collection.documents), 1)
         saved = collection.documents[0]
-        self.assertEqual(saved["type"], "yield")
-        self.assertEqual(saved["inputs"]["farm_size"], 2)
-        self.assertEqual(saved["result"], {"prediction": 12.35})
+        self.assertEqual(saved["type"], "recommend-crop")
+        self.assertEqual(saved["inputs"]["N"], 90)
+        self.assertEqual(saved["result"], {"prediction": "rice"})
         self.assertIsNotNone(saved["created_at"].tzinfo)
 
-    def test_prediction_succeeds_if_history_database_write_fails(self):
-        self.models["yield"] = FakePredictionModel(7.5)
+    def test_crop_prediction_succeeds_if_history_database_write_fails(self):
+        self.models["crop_recommendation"] = FakePredictionModel(0)
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
         self.client.app.state.prediction_collection = FakePredictionCollection(fail=True)
-
-        response = self.client.post("/api/predict/yield", json={
-            "rainfall": 100, "soil_quality": 5, "farm_size": 2,
-            "sunlight": 8, "fertilizer_amount": 50,
+        response = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "ph": 6.5, "rainfall": 202.9,
         })
-
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"prediction": 7.5})
+        self.assertEqual(response.json(), {"prediction": "rice"})
+
+    def test_crop_recommendation_rejects_out_of_range_inputs(self):
+        self.models["crop_recommendation"] = FakePredictionModel(0)
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
+        response = self.client.post("/api/predict/recommend-crop", json={
+            "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "ph": 16, "rainfall": 202.9,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INVALID_INPUT")
+
+    def test_crop_recommendation_rejects_boolean_numeric_inputs(self):
+        self.models["crop_recommendation"] = FakePredictionModel(0)
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
+        response = self.client.post("/api/predict/recommend-crop", json={
+            "N": True, "P": 42, "K": 43, "temperature": 20.8,
+            "humidity": 82, "ph": 6.5, "rainfall": 202.9,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "INVALID_INPUT")
 
     def test_disease_history_does_not_store_uploaded_image(self):
         self.models["disease_model"] = object()
@@ -259,7 +277,7 @@ class SmartFarmApiTests(unittest.TestCase):
     def test_history_endpoint_returns_recent_items_for_valid_key(self):
         created_at = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
         self.client.app.state.prediction_collection = FakeHistoryCollection([
-            {"type": "yield", "created_at": created_at, "result": {"prediction": 4.2}}
+            {"type": "recommend-crop", "created_at": created_at, "result": {"prediction": "rice"}}
         ])
         with patch.dict("os.environ", {"HISTORY_API_KEY": "test-secret"}):
             response = self.client.get(
@@ -268,7 +286,7 @@ class SmartFarmApiTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["count"], 1)
-        self.assertEqual(response.json()["items"][0]["type"], "yield")
+        self.assertEqual(response.json()["items"][0]["type"], "recommend-crop")
         self.assertEqual(response.json()["items"][0]["created_at"], created_at.isoformat())
 
     def test_history_database_read_failure_returns_503(self):
@@ -287,9 +305,10 @@ class SmartFarmApiTests(unittest.TestCase):
         self.assertEqual(response.json()["code"], "UNAUTHORIZED")
 
     def test_malformed_json_is_rejected_as_client_error(self):
-        self.models["yield"] = FakePredictionModel(1.0)
+        self.models["crop_recommendation"] = object()
+        self.models["recommendation_encoder"] = object()
         response = self.client.post(
-            "/api/predict/yield",
+            "/api/predict/recommend-crop",
             content="{not-json",
             headers={"Content-Type": "application/json"},
         )

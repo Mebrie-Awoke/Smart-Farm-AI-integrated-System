@@ -28,18 +28,6 @@
       ],
       "target": "label",
       "dataset": "Crop_recommendation.csv"
-    },
-    "yield_prediction": {
-      "features": [
-        "rainfall",
-        "soil_quality",
-        "farm_size",
-        "sunlight",
-        "fertilizer_amount"
-      ],
-      "target": "crop_yield",
-      "dataset": "crop_yield_data.csv",
-      "note": "The supplied Smart_Farming_Crop_Yield_2024.csv lacks farm size and fertilizer quantity, so the existing yield model is retained rather than retrained on unrelated columns."
     }
   }
 }

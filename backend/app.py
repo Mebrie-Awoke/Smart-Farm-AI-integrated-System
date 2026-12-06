@@ -46,7 +46,6 @@ logger = logging.getLogger("smartfarm")
 
 ARTIFACTS = {
     "fertilizer": "fertilizer_model.pkl",
-    "yield": "yield_model.pkl",
     "crop_recommendation": "crop_recommendation_model.pkl",
     "soil_encoder": "le_soil.pkl",
     "crop_encoder": "le_crop.pkl",
@@ -69,7 +68,6 @@ def load_model_registry():
     tabular_features = {
         "fertilizer": ["Temparature", "Humidity", "Moisture", "Soil Type", "Crop Type", "Nitrogen", "Potassium", "Phosphorous"],
         "crop_recommendation": ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"],
-        "yield": ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"],
     }
     try:
         metadata = json.loads((MODEL_DIR / "tabular_model_metadata.json").read_text(encoding="utf-8"))
@@ -77,11 +75,10 @@ def load_model_registry():
             raise ValueError("Tabular model scikit-learn version does not match the runtime.")
         declared_models = metadata.get("models", {})
         for key, features in tabular_features.items():
-            metadata_key = "yield_prediction" if key == "yield" else key
-            declared = declared_models.get(metadata_key, {}).get("features")
+            declared = declared_models.get(key, {}).get("features")
             model = models.get(key)
             if declared != features:
-                raise ValueError(f"{metadata_key} metadata does not match the prediction API schema.")
+                raise ValueError(f"{key} metadata does not match the prediction API schema.")
             if model is not None and getattr(model, "n_features_in_", None) != len(features):
                 raise ValueError(f"{key} model input size does not match its metadata.")
         status["tabular_metadata"] = {"available": True, "error": None}
@@ -152,6 +149,8 @@ def payload_object(data: Any, required: list[str]) -> dict[str, Any]:
     return data
 
 def number(data: dict[str, Any], field: str) -> float:
+    if isinstance(data.get(field), bool):
+        raise ValueError(f"Field {field} must be a number, not a boolean.")
     try:
         result = float(data[field])
     except (KeyError, TypeError, ValueError) as exc:
@@ -159,6 +158,14 @@ def number(data: dict[str, Any], field: str) -> float:
     if not math.isfinite(result):
         raise ValueError(f"'{field}' must be a finite number.")
     return result
+
+def bounded_number(data: dict[str, Any], field: str, minimum: float, maximum: float) -> float:
+    """Parse a finite numeric input and reject values outside plausible agronomic bounds."""
+    value = number(data, field)
+    if not minimum <= value <= maximum:
+        raise ValueError(f"Field {field} must be between {minimum:g} and {maximum:g}.")
+    return value
+
 
 def http_error(status: int, message: str, code: str):
     return HTTPException(status_code=status, detail={"error": message, "code": code})
@@ -240,7 +247,7 @@ async def api_error_handler(request: Request, exc: HTTPException):
 @app.get("/api/health")
 async def health(request: Request):
     status = request.app.state.model_status
-    needed = ("fertilizer", "yield", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "tabular_metadata", "disease_detection")
+    needed = ("fertilizer", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "tabular_metadata", "disease_detection")
     ready = all(status.get(key, {}).get("available", False) for key in needed)
     return {"status": "ready" if ready else "degraded", "models": status, "database": request.app.state.database_status}
 
@@ -252,38 +259,26 @@ async def fertilizer(request: Request):
         raise http_error(503, "Fertilizer recommendation model is not available.", "MODEL_UNAVAILABLE")
     try:
         data = payload_object(await request.json(), ["temperature","humidity","moisture","soil_type","crop_type","nitrogen","potassium","phosphorous"])
-        features = [[number(data,"temperature"),number(data,"humidity"),number(data,"moisture"),soil.transform([str(data["soil_type"])])[0],crop.transform([str(data["crop_type"])])[0],number(data,"nitrogen"),number(data,"potassium"),number(data,"phosphorous")]]
+        fields = ["temperature", "humidity", "moisture", "soil_type", "crop_type", "nitrogen", "potassium", "phosphorous"]
+        features = [[
+            bounded_number(data, "temperature", -10, 60),
+            bounded_number(data, "humidity", 0, 100),
+            bounded_number(data, "moisture", 0, 100),
+            soil.transform([str(data["soil_type"]).strip()])[0],
+            crop.transform([str(data["crop_type"]).strip()])[0],
+            bounded_number(data, "nitrogen", 0, 300),
+            bounded_number(data, "potassium", 0, 300),
+            bounded_number(data, "phosphorous", 0, 300),
+        ]]
     except (ValueError, TypeError) as exc:
         raise http_error(400, str(exc), "INVALID_INPUT")
     try:
         result = {"prediction": str((await run_in_threadpool(model.predict, features))[0])}
-        await record_prediction(request, "fertilizer", data, result)
+        await record_prediction(request, "fertilizer", {field: data[field] for field in fields}, result)
         return result
     except Exception:
         logger.exception("Fertilizer prediction failed")
         raise http_error(500, "Fertilizer prediction failed.", "PREDICTION_FAILED")
-
-@app.post("/api/predict/yield")
-async def yield_prediction(request: Request):
-    model = request.app.state.models.get("yield")
-    if model is None:
-        raise http_error(503, "Yield prediction model is not available.", "MODEL_UNAVAILABLE")
-    try:
-        fields = ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"]
-        data = payload_object(await request.json(), fields)
-        features = [[number(data, field) for field in fields]]
-    except (ValueError, TypeError) as exc:
-        raise http_error(400, str(exc), "INVALID_INPUT")
-    try:
-        prediction = float((await run_in_threadpool(model.predict, features))[0])
-        if not math.isfinite(prediction):
-            raise ValueError("Model returned a non-finite yield prediction.")
-        result = {"prediction": round(prediction, 2)}
-        await record_prediction(request, "yield", data, result)
-        return result
-    except Exception:
-        logger.exception("Yield prediction failed")
-        raise http_error(500, "Yield prediction failed.", "PREDICTION_FAILED")
 
 @app.post("/api/predict/recommend-crop")
 async def recommend_crop(request: Request):
@@ -296,13 +291,18 @@ async def recommend_crop(request: Request):
         # Feature order is shared with train_models.py and tabular_model_metadata.json.
         fields = ["N", "P", "K", "ph", "temperature", "humidity", "rainfall"]
         data = payload_object(await request.json(), fields)
-        features = [[number(data, field) for field in fields]]
+        bounds = {
+            "N": (0, 300), "P": (0, 300), "K": (0, 300),
+            "ph": (0, 14), "temperature": (-10, 60),
+            "humidity": (0, 100), "rainfall": (0, 10000),
+        }
+        features = [[bounded_number(data, field, *bounds[field]) for field in fields]]
     except (ValueError, TypeError) as exc:
         raise http_error(400, str(exc), "INVALID_INPUT")
     try:
         index = (await run_in_threadpool(model.predict, features))[0]
         result = {"prediction": str(encoder.inverse_transform([index])[0])}
-        await record_prediction(request, "recommend-crop", data, result)
+        await record_prediction(request, "recommend-crop", {field: data[field] for field in fields}, result)
         return result
     except Exception:
         logger.exception("Crop recommendation failed")

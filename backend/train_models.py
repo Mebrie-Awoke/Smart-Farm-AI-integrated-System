@@ -10,14 +10,11 @@ from dotenv import load_dotenv
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
     confusion_matrix,
-    mean_absolute_error,
-    mean_squared_error,
-    r2_score,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
@@ -146,62 +143,6 @@ def train_crop_recommendation():
     return evaluate_classifier(model, X_test, y_test, list(range(len(encoder.classes_))), "Crop recommendation")
 
 
-def train_yield():
-    existing_model = MODEL_DIR / "yield_model.pkl"
-    candidates = [
-        DATA_DIR / "Crop Recommendation" / "crop_yield_data.csv",
-        DATA_DIR / "crop_yield_data.csv",
-        DEFAULT_DATA_DIR / "Crop Recommendation" / "crop_yield_data.csv",
-        DEFAULT_DATA_DIR / "crop_yield_data.csv",
-    ]
-    path = next((candidate for candidate in dict.fromkeys(candidates) if candidate.is_file()), None)
-    if path is None:
-        if not existing_model.is_file():
-            raise FileNotFoundError(
-                "No compatible yield-training CSV or existing yield_model.pkl is available."
-            )
-        return {
-            "status": "retained_existing",
-            "reason": "No yield dataset with the existing API's five input fields was supplied; the available 2024 dataset lacks farm size and fertilizer quantity.",
-        }
-
-    df = pd.read_csv(path)
-    features = ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"]
-    target = "crop_yield"
-    missing = [column for column in features + [target] if column not in df.columns]
-    if missing:
-        if not existing_model.is_file():
-            raise FileNotFoundError(
-                f"{path.name} is incompatible and the existing yield_model.pkl is missing."
-            )
-        return {
-            "status": "retained_existing",
-            "reason": (
-                f"{path.name} is incompatible with the existing prediction form; "
-                f"missing columns: {', '.join(missing)}. Existing yield model was retained."
-            ),
-        }
-    df = df.dropna(subset=features + [target]).copy()
-    for column in features + [target]:
-        df[column] = pd.to_numeric(df[column], errors="coerce")
-    df = df.dropna(subset=features + [target])
-    X_train, X_test, y_train, y_test = train_test_split(
-        df[features].to_numpy(dtype=float), df[target].to_numpy(dtype=float),
-        test_size=TEST_SIZE, random_state=RANDOM_STATE
-    )
-    model = RandomForestRegressor(n_estimators=200, random_state=RANDOM_STATE)
-    model.fit(X_train, y_train)
-    predictions = model.predict(X_test)
-    result = {
-        "mae": float(mean_absolute_error(y_test, predictions)),
-        "rmse": float(np.sqrt(mean_squared_error(y_test, predictions))),
-        "r2": float(r2_score(y_test, predictions)),
-    }
-    save_pickle(model, "yield_model.pkl")
-    print(f"Yield test MAE: {result['mae']:.4f}; RMSE: {result['rmse']:.4f}; R2: {result['r2']:.4f}")
-    return result
-
-
 def main():
     reports = {}
     model_contracts = {
@@ -215,17 +156,10 @@ def main():
             "target": "label",
             "dataset": "Crop_recommendation.csv",
         },
-        "yield_prediction": {
-            "features": ["rainfall", "soil_quality", "farm_size", "sunlight", "fertilizer_amount"],
-            "target": "crop_yield",
-            "dataset": "crop_yield_data.csv",
-            "note": "The supplied Smart_Farming_Crop_Yield_2024.csv lacks farm size and fertilizer quantity, so the existing yield model is retained rather than retrained on unrelated columns.",
-        },
     }
     jobs = [
         ("fertilizer", train_fertilizer),
         ("crop_recommendation", train_crop_recommendation),
-        ("yield_prediction", train_yield),
     ]
     for name, train in jobs:
         try:

@@ -65,7 +65,7 @@ class GroqChatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(client.request["json"]["model"], "test-model")
         self.assertIn("machine_learning_prediction", client.request["json"]["messages"][-1]["content"])
         self.assertIn('"prediction": "rice"', client.request["json"]["messages"][-1]["content"])
-        self.assertIn("Do NOT claim to know exact feature importance", client.request["json"]["messages"][0]["content"])
+        self.assertIn("Do not claim to know exact feature importance", client.request["json"]["messages"][0]["content"])
 
     async def test_prediction_explanation_requires_groq_api_key(self):
         from services.chat_service import GroqConfigurationError, generate_prediction_explanation

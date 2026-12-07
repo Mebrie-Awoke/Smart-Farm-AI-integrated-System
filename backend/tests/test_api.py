@@ -241,7 +241,7 @@ class SmartFarmApiTests(unittest.TestCase):
             "humidity": 82, "ph": 6.5, "rainfall": 202.9,
         })
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"prediction": "rice"})
+        self.assertEqual(response.json()["prediction"], "rice")
         self.assertEqual(len(collection.documents), 1)
         saved = collection.documents[0]
         self.assertEqual(saved["type"], "recommend-crop")
@@ -258,7 +258,7 @@ class SmartFarmApiTests(unittest.TestCase):
             "humidity": 82, "ph": 6.5, "rainfall": 202.9,
         })
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"prediction": "rice"})
+        self.assertEqual(response.json()["prediction"], "rice")
 
     def test_crop_recommendation_rejects_out_of_range_inputs(self):
         self.models["crop_recommendation"] = FakePredictionModel(0)

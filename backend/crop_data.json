@@ -19,7 +19,11 @@
             "Monitor for pests like Stem Borer and Brown Plant Hopper."
         ],
         "harvesting": "Harvest when the grain turns golden yellow and moisture content is around 20%.",
-        "diseases": ["Rice Blast", "Bacterial Leaf Blight", "Brown Spot"]
+        "diseases": [
+            "Rice Blast",
+            "Bacterial Leaf Blight",
+            "Brown Spot"
+        ]
     },
     "maize": {
         "scientific_name": "Zea mays",
@@ -41,7 +45,11 @@
             "Ensure moisture during flowering and grain filling stages."
         ],
         "harvesting": "Harvest when husks turn dry and brown, and kernels are hard.",
-        "diseases": ["Leaf Blight", "Downy Mildew", "Stalk Rot"]
+        "diseases": [
+            "Leaf Blight",
+            "Downy Mildew",
+            "Stalk Rot"
+        ]
     },
     "wheat": {
         "scientific_name": "Triticum",
@@ -63,7 +71,11 @@
             "Watch for termite attacks in dry areas."
         ],
         "harvesting": "Harvest when the grain hardens and straw turns golden and brittle.",
-        "diseases": ["Rusts (Yellow, Brown, Black)", "Loose Smut", "Powdery Mildew"]
+        "diseases": [
+            "Rusts (Yellow, Brown, Black)",
+            "Loose Smut",
+            "Powdery Mildew"
+        ]
     },
     "cotton": {
         "scientific_name": "Gossypium",
@@ -85,7 +97,11 @@
             "Manage pests like Bollworms and Aphids aggressively."
         ],
         "harvesting": "Pick cotton bolls when fully open and dry, preferably in the morning.",
-        "diseases": ["Bacterial Blight", "Cotton leaf curl virus", "Wilt"]
+        "diseases": [
+            "Bacterial Blight",
+            "Cotton leaf curl virus",
+            "Wilt"
+        ]
     },
     "sugarcane": {
         "scientific_name": "Saccharum officinarum",
@@ -107,7 +123,11 @@
             "Frequent irrigation is needed during the growing phase."
         ],
         "harvesting": "Harvest when cane matures (lower leaves dry up and juice Brix is high).",
-        "diseases": ["Red Rot", "Smut", "Wilt"]
+        "diseases": [
+            "Red Rot",
+            "Smut",
+            "Wilt"
+        ]
     },
     "pulses": {
         "scientific_name": "Fabaceae family",
@@ -128,7 +148,11 @@
             "Protect from pod borers."
         ],
         "harvesting": "Harvest when pods turn brown and hard.",
-        "diseases": ["Wilt", "Root Rot", "Powdery Mildew"]
+        "diseases": [
+            "Wilt",
+            "Root Rot",
+            "Powdery Mildew"
+        ]
     },
     "millet": {
         "scientific_name": "Pennisetum glaucum (Pearl Millet)",
@@ -149,7 +173,11 @@
             "Avoid water stagnation."
         ],
         "harvesting": "Harvest when earheads turn yellowish-brown.",
-        "diseases": ["Downy Mildew", "Ergot", "Smut"]
+        "diseases": [
+            "Downy Mildew",
+            "Ergot",
+            "Smut"
+        ]
     },
     "potato": {
         "scientific_name": "Solanum tuberosum",
@@ -170,7 +198,11 @@
             "Stop irrigation 10 days before harvest."
         ],
         "harvesting": "Harvest when vines die back and skin of tuber hardens.",
-        "diseases": ["Late Blight", "Early Blight", "Scab"]
+        "diseases": [
+            "Late Blight",
+            "Early Blight",
+            "Scab"
+        ]
     },
     "tomato": {
         "scientific_name": "Solanum lycopersicum",
@@ -191,7 +223,11 @@
             "Prune suckers to encourage fruit growth."
         ],
         "harvesting": "Harvest at breaker or red ripe stage depending on market distance.",
-        "diseases": ["Bacterial Wilt", "Early Blight", "Leaf Curl"]
+        "diseases": [
+            "Bacterial Wilt",
+            "Early Blight",
+            "Leaf Curl"
+        ]
     },
     "barley": {
         "scientific_name": "Hordeum vulgare",
@@ -212,6 +248,357 @@
             "Requires 2-3 irrigations."
         ],
         "harvesting": "Harvest when moisture content is < 14%.",
-        "diseases": ["Rust", "Loose Smut", "Stripe Mosaic"]
+        "diseases": [
+            "Rust",
+            "Loose Smut",
+            "Stripe Mosaic"
+        ]
+    },
+    "teff": {
+        "scientific_name": "Eragrostis tef",
+        "description": "Teff is an indigenous Ethiopian cereal grown for its small, nutrient-rich grain used to prepare injera and other foods. It is important in the Ethiopian highlands, including parts of Gojjam.",
+        "ideal_conditions": {
+            "climate": "Cool to warm highland conditions; adapted to a range of Ethiopian elevations depending on variety.",
+            "temperature": "Approximately 10°C to 27°C; local variety and elevation matter.",
+            "soil": "Well-drained loam to clay-loam soils; avoid prolonged waterlogging.",
+            "rainfall": "Moderate and reasonably distributed rainfall; drought or excess rain at sensitive growth stages can reduce yield."
+        },
+        "planting_tips": [
+            "Use certified, clean seed of a variety suited to the local altitude and rainfall pattern.",
+            "Prepare a fine, level seedbed because teff seed is very small; broadcast or row planting should follow local extension recommendations.",
+            "Plant at the locally recommended onset of the main rainy season and avoid sowing into dry soil.",
+            "If row planting, follow the recommended seed rate and spacing rather than burying the tiny seed deeply."
+        ],
+        "care_maintenance": [
+            "Keep the field free of weeds, especially during early crop establishment.",
+            "Avoid excessive nitrogen fertilizer, which can increase lodging; base fertilizer decisions on soil testing and local recommendations.",
+            "Maintain drainage during heavy rain and monitor crop growth for lodging.",
+            "Rotate with legumes where practical to support soil fertility and break pest and disease cycles."
+        ],
+        "harvesting": "Harvest when most panicles have matured and the grain is firm. Harvest promptly and dry carefully because the small grain can be lost during handling.",
+        "diseases": [
+            "Rust",
+            "Head smut",
+            "Leaf spot",
+            "Root rot"
+        ],
+        "aliases": [
+            "tef",
+            "teff"
+        ]
+    },
+    "sorghum": {
+        "scientific_name": "Sorghum bicolor",
+        "description": "Sorghum is a major Ethiopian cereal and an important food, feed, and drought-resilient crop, especially in drier lowland and mid-altitude areas.",
+        "ideal_conditions": {
+            "climate": "Warm conditions; many varieties tolerate dry spells better than maize.",
+            "temperature": "Approximately 25°C to 32°C for active growth.",
+            "soil": "Well-drained loam or clay-loam soils; adapted varieties can perform on less fertile soils.",
+            "rainfall": "Often grown in areas with roughly 400–700 mm seasonal rainfall, depending on variety and growing period."
+        },
+        "planting_tips": [
+            "Choose an early- or medium-maturing variety suited to local rainfall and altitude.",
+            "Sow at the onset of dependable rains into moist, well-prepared soil.",
+            "Use recommended row spacing and plant population from the local agricultural office.",
+            "Replant gaps early if establishment is poor."
+        ],
+        "care_maintenance": [
+            "Control weeds early, especially during the first weeks after emergence.",
+            "Thin to the recommended plant population where direct seeding produces crowded stands.",
+            "Use integrated management for shoot fly, stem borers, and birds.",
+            "Conserve soil moisture with timely weeding, mulching, and suitable soil and water conservation practices."
+        ],
+        "harvesting": "Harvest when grain heads are mature and grains are hard. Dry panicles thoroughly before threshing and storage.",
+        "diseases": [
+            "Anthracnose",
+            "Sorghum grain mold",
+            "Downy mildew",
+            "Rust"
+        ]
+    },
+    "enset": {
+        "scientific_name": "Ensete ventricosum",
+        "description": "Enset, often called false banana, is a perennial staple and food-security crop in southern and southwestern Ethiopia. Its processed products include kocho and bulla.",
+        "ideal_conditions": {
+            "climate": "Humid highland and mid-altitude environments with reliable moisture.",
+            "temperature": "Generally mild conditions, approximately 15°C to 25°C.",
+            "soil": "Deep, fertile, well-drained soil rich in organic matter.",
+            "rainfall": "High and well-distributed rainfall or reliable moisture; requirements vary by location."
+        },
+        "planting_tips": [
+            "Select healthy suckers from vigorous, disease-free mother plants.",
+            "Prepare planting pits and incorporate well-decomposed organic matter where available.",
+            "Plant at the locally recommended spacing based on variety and intended use.",
+            "Establish plants at the start of a reliable rainy period."
+        ],
+        "care_maintenance": [
+            "Keep the area around plants weed-free, especially while young.",
+            "Apply compost or well-decomposed manure and maintain soil moisture.",
+            "Remove dry leaves and manage field sanitation.",
+            "Inspect regularly for bacterial wilt and use clean planting material; do not move infected suckers."
+        ],
+        "harvesting": "Enset is harvested when it reaches the locally preferred maturity and size, often after several years. Processing methods and harvest timing vary by variety and household use.",
+        "diseases": [
+            "Enset bacterial wilt",
+            "Corm rot",
+            "Leaf spot"
+        ]
+    },
+    "coffee": {
+        "scientific_name": "Coffea arabica",
+        "description": "Arabica coffee is an important Ethiopian cash crop and cultural product, grown in suitable highland and mid-altitude areas, including western and southwestern Ethiopia.",
+        "ideal_conditions": {
+            "climate": "Mild tropical highland climate with suitable shade and moisture.",
+            "temperature": "Approximately 15°C to 24°C.",
+            "soil": "Deep, well-drained, fertile, slightly acidic soil rich in organic matter.",
+            "rainfall": "Often around 1,200–2,000 mm annually, well distributed with a suitable dry period for harvest."
+        },
+        "planting_tips": [
+            "Use healthy seedlings of locally recommended varieties from a reliable nursery.",
+            "Select a site with suitable altitude, rainfall, drainage, and shade conditions.",
+            "Plant at the recommended spacing for the variety and production system.",
+            "Plant at the onset of dependable rains and protect young seedlings from heat and drying."
+        ],
+        "care_maintenance": [
+            "Maintain suitable shade and prune according to local extension guidance.",
+            "Mulch with clean organic material while keeping it away from the stem base.",
+            "Manage weeds and maintain soil fertility with compost and soil-test-based inputs.",
+            "Monitor for coffee berry disease, coffee wilt, and insect pests; use integrated pest management."
+        ],
+        "harvesting": "Pick ripe red cherries selectively where possible. Process and dry cleanly on raised beds or suitable clean surfaces to protect quality.",
+        "diseases": [
+            "Coffee berry disease",
+            "Coffee wilt disease",
+            "Leaf rust"
+        ]
+    },
+    "chickpea": {
+        "scientific_name": "Cicer arietinum",
+        "description": "Chickpea is a major Ethiopian pulse crop, grown in highland and mid-altitude areas and valued for food, income, and its contribution to soil fertility.",
+        "ideal_conditions": {
+            "climate": "Cool, relatively dry growing conditions; avoid waterlogging.",
+            "temperature": "Approximately 15°C to 25°C.",
+            "soil": "Well-drained clay-loam or loam soils.",
+            "rainfall": "Moderate moisture during establishment and flowering, with drier conditions near maturity."
+        },
+        "planting_tips": [
+            "Use clean, locally adapted seed and varieties recommended for the area.",
+            "Plant at the recommended time after the main rains, where the local production system supports a residual-moisture crop.",
+            "Use row planting and locally recommended spacing to improve weeding and crop management.",
+            "Avoid planting in fields with standing water."
+        ],
+        "care_maintenance": [
+            "Control weeds early before the canopy closes.",
+            "Avoid excessive nitrogen; chickpea can fix nitrogen when effective nodulation occurs.",
+            "Scout for pod borer and wilt symptoms and use integrated management.",
+            "Rotate with cereals and avoid repeated chickpea on the same field."
+        ],
+        "harvesting": "Harvest when most plants turn yellow-brown and pods are dry. Dry plants properly before threshing and store grain at safe moisture.",
+        "diseases": [
+            "Fusarium wilt",
+            "Ascochyta blight",
+            "Root rot",
+            "Botrytis gray mold"
+        ]
+    },
+    "faba bean": {
+        "scientific_name": "Vicia faba",
+        "description": "Faba bean, locally known as baqela, is a widely grown Ethiopian highland pulse used for food and income and can improve soil nitrogen through biological fixation.",
+        "ideal_conditions": {
+            "climate": "Cool highland conditions with adequate moisture and good drainage.",
+            "temperature": "Approximately 15°C to 20°C.",
+            "soil": "Fertile, well-drained clay-loam or loam soils.",
+            "rainfall": "Moderate to high, well-distributed rainfall during growth; waterlogging should be avoided."
+        },
+        "planting_tips": [
+            "Select a disease-tolerant variety recommended for the local highland area.",
+            "Use clean, healthy seed and plant at the locally recommended onset of the main rains.",
+            "Plant in rows at recommended spacing to support crop management.",
+            "Use crop rotation and avoid fields with a recent history of faba bean disease."
+        ],
+        "care_maintenance": [
+            "Control weeds early and maintain good field drainage.",
+            "Scout for chocolate spot, rust, aphids, and pod pests.",
+            "Avoid excessive nitrogen fertilizer; use soil-test-based phosphorus and other nutrients.",
+            "Remove heavily diseased residues and rotate with cereals."
+        ],
+        "harvesting": "Harvest when most pods are black or dry and seeds are firm. Dry well before threshing and storage.",
+        "diseases": [
+            "Faba bean gall",
+            "Chocolate spot",
+            "Rust",
+            "Fusarium wilt"
+        ]
+    },
+    "field pea": {
+        "scientific_name": "Pisum sativum",
+        "description": "Field pea is an important cool-season pulse grown in Ethiopian highlands for food, markets, and crop rotation.",
+        "ideal_conditions": {
+            "climate": "Cool highland climate; sensitive to heat during flowering and pod filling.",
+            "temperature": "Approximately 10°C to 20°C.",
+            "soil": "Well-drained loam or clay-loam soils.",
+            "rainfall": "Moderate, well-distributed moisture; avoid waterlogging."
+        },
+        "planting_tips": [
+            "Choose a variety adapted to the local altitude and disease pressure.",
+            "Use clean seed and sow at the locally recommended time during the rainy season.",
+            "Follow recommended row spacing and seed rate for the variety.",
+            "Avoid poorly drained fields."
+        ],
+        "care_maintenance": [
+            "Control weeds early in crop development.",
+            "Scout for powdery mildew, rust, aphids, and pod pests.",
+            "Avoid excessive nitrogen and rotate with cereals.",
+            "Provide drainage during periods of heavy rainfall."
+        ],
+        "harvesting": "Harvest when most pods have turned yellow to brown and seeds are firm. Dry plants before threshing.",
+        "diseases": [
+            "Powdery mildew",
+            "Ascochyta blight",
+            "Rust",
+            "Root rot"
+        ]
+    },
+    "lentil": {
+        "scientific_name": "Lens culinaris",
+        "description": "Lentil is a pulse crop grown in parts of Ethiopia, especially in highland and mid-altitude areas, for household consumption and markets.",
+        "ideal_conditions": {
+            "climate": "Cool, relatively dry conditions during maturity.",
+            "temperature": "Approximately 15°C to 25°C.",
+            "soil": "Well-drained loam to clay-loam soils.",
+            "rainfall": "Moderate moisture during early growth; excessive rain near maturity can cause problems."
+        },
+        "planting_tips": [
+            "Use clean seed and a variety suited to local conditions.",
+            "Plant at the locally recommended time, often using residual moisture in suitable production areas.",
+            "Prepare a fine seedbed and use recommended row spacing.",
+            "Avoid fields that remain waterlogged."
+        ],
+        "care_maintenance": [
+            "Control weeds early because lentil competes poorly at establishment.",
+            "Monitor for wilt, rust, and pod borers.",
+            "Avoid excessive nitrogen; maintain soil fertility based on soil testing.",
+            "Rotate with cereals and use clean seed."
+        ],
+        "harvesting": "Harvest when most plants and pods turn yellow-brown. Handle carefully to reduce shattering and dry grain before storage.",
+        "diseases": [
+            "Fusarium wilt",
+            "Rust",
+            "Ascochyta blight",
+            "Root rot"
+        ]
+    },
+    "sesame": {
+        "scientific_name": "Sesamum indicum",
+        "description": "Sesame is an important Ethiopian oilseed and export crop, particularly in western lowland production areas such as parts of Tigray, Amhara, and Benishangul-Gumuz.",
+        "ideal_conditions": {
+            "climate": "Warm conditions and a relatively dry period for maturity and harvest.",
+            "temperature": "Approximately 25°C to 30°C",
+            "soil": "Well-drained sandy loam to loam soils; sensitive to waterlogging.",
+            "rainfall": "Moderate seasonal rainfall, with dry weather preferred during capsule maturity and harvest."
+        },
+        "planting_tips": [
+            "Choose a locally recommended variety and clean seed.",
+            "Sow when soil moisture is adequate and rainfall is established.",
+            "Use the recommended shallow sowing depth because sesame seed is small.",
+            "Follow local row spacing and seed-rate recommendations."
+        ],
+        "care_maintenance": [
+            "Control weeds early because seedlings grow slowly at first.",
+            "Avoid waterlogging and maintain field drainage.",
+            "Monitor for leaf and capsule diseases and insect pests.",
+            "Harvest carefully at maturity because capsules may shatter."
+        ],
+        "harvesting": "Harvest when lower capsules begin to turn yellow and leaves start to fall, following local variety guidance. Bundle and dry plants upright or on a clean surface to reduce seed loss.",
+        "diseases": [
+            "Bacterial blight",
+            "Fusarium wilt",
+            "Phyllody"
+        ]
+    },
+    "finger millet": {
+        "scientific_name": "Eleusine coracana",
+        "description": "Finger millet, locally known as dagusa, is a nutritious cereal grown in parts of Ethiopia and valued for its grain and ability to perform in varied environments.",
+        "ideal_conditions": {
+            "climate": "Warm to moderate conditions; adapted varieties can tolerate some dry periods.",
+            "temperature": "Approximately 20°C to 30°C.",
+            "soil": "Well-drained loam or sandy-loam soils; tolerates some less fertile soils.",
+            "rainfall": "Moderate seasonal rainfall, depending on variety and location."
+        },
+        "planting_tips": [
+            "Use clean seed of a variety recommended for the area.",
+            "Sow at the onset of reliable rains into a well-prepared seedbed.",
+            "Use recommended spacing and seed rate; avoid sowing too deeply.",
+            "Thin crowded seedlings where necessary."
+        ],
+        "care_maintenance": [
+            "Keep the field weed-free during early growth.",
+            "Apply compost or soil-test-based fertilizer where available.",
+            "Monitor for blast disease and manage crop residues and field sanitation.",
+            "Avoid waterlogging."
+        ],
+        "harvesting": "Harvest when finger heads mature and turn brown. Dry thoroughly before threshing and storage.",
+        "diseases": [
+            "Blast",
+            "Head blast",
+            "Leaf blast"
+        ]
+    },
+    "haricot bean": {
+        "scientific_name": "Phaseolus vulgaris",
+        "description": "Haricot bean is a common Ethiopian pulse and cash crop, especially in the Rift Valley and other suitable mid-altitude areas.",
+        "ideal_conditions": {
+            "climate": "Warm, moderate conditions; sensitive to frost and prolonged waterlogging.",
+            "temperature": "Approximately 18°C to 28°C.",
+            "soil": "Well-drained loam or sandy-loam soils.",
+            "rainfall": "Moderate and well-distributed moisture, with drier conditions near harvest."
+        },
+        "planting_tips": [
+            "Select market-preferred varieties suited to local conditions.",
+            "Use clean, disease-free seed and plant when soil moisture is adequate.",
+            "Follow locally recommended spacing and seed rate.",
+            "Avoid fields with poor drainage."
+        ],
+        "care_maintenance": [
+            "Control weeds early, especially during establishment.",
+            "Avoid excessive nitrogen and use soil-test-based fertilizer recommendations.",
+            "Scout for bean fly, aphids, angular leaf spot, and rust.",
+            "Rotate with cereals and remove heavily diseased residues."
+        ],
+        "harvesting": "Harvest when most pods are dry and mature. Dry plants on a clean surface and thresh carefully to avoid grain damage.",
+        "diseases": [
+            "Common bacterial blight",
+            "Angular leaf spot",
+            "Bean rust",
+            "Anthracnose"
+        ]
+    },
+    "noug": {
+        "scientific_name": "Guizotia abyssinica",
+        "description": "Noug (niger seed) is an indigenous Ethiopian oilseed crop grown for edible oil and local markets, particularly in parts of the highlands.",
+        "ideal_conditions": {
+            "climate": "Mild to warm conditions in suitable highland and mid-altitude environments.",
+            "temperature": "Approximately 18°C to 25°C.",
+            "soil": "Well-drained loam or clay-loam soils.",
+            "rainfall": "Moderate, well-distributed seasonal rainfall; avoid waterlogging."
+        },
+        "planting_tips": [
+            "Use clean seed and locally recommended varieties.",
+            "Sow at the recommended time for the local rainfall pattern.",
+            "Prepare a fine seedbed and use recommended seed rate and spacing.",
+            "Avoid sowing too deeply."
+        ],
+        "care_maintenance": [
+            "Control weeds early while plants are establishing.",
+            "Maintain field drainage and avoid excessive fertilizer without soil testing.",
+            "Monitor for insect pests and leaf diseases.",
+            "Harvest carefully because mature seed can be lost during handling."
+        ],
+        "harvesting": "Harvest when most heads and seeds are mature and plants begin to dry. Dry thoroughly before threshing and storage.",
+        "diseases": [
+            "Leaf spot",
+            "Powdery mildew",
+            "Root rot"
+        ]
     }
 }

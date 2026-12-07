@@ -259,7 +259,7 @@ async def health(request: Request):
         "configured": groq_key_configured and groq_timeout_valid,
         "api_key_configured": groq_key_configured,
         "timeout_valid": groq_timeout_valid,
-        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile",
+        "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b",
     }
     return {
         "status": "ready" if ready else "degraded",

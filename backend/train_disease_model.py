@@ -19,10 +19,7 @@ from sklearn.utils.class_weight import compute_class_weight
 from tensorflow.keras.applications import MobileNetV2
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
-from tensorflow.keras.layers import (
-    Dense, Dropout, GlobalAveragePooling2D, RandomContrast, RandomFlip,
-    RandomRotation, RandomTranslation, RandomZoom,
-)
+from tensorflow.keras.layers import Dense, Dropout, GlobalAveragePooling2D
 from tensorflow.keras.models import Model
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
@@ -160,13 +157,8 @@ def build_model(number_of_classes: int) -> tuple[Model, Model]:
     backbone.trainable = False
 
     inputs = tf.keras.Input(shape=(*IMAGE_SIZE, 3))
-    x = RandomFlip("horizontal_and_vertical", seed=SEED)(inputs)
-    x = RandomRotation(0.08, seed=SEED)(x)
-    x = RandomTranslation(0.08, 0.08, seed=SEED)(x)
-    x = RandomZoom(0.12, seed=SEED)(x)
-    x = RandomContrast(0.10, seed=SEED)(x)
-    x = preprocess_input(x)
-    x = backbone(x, training=False)
+    # ImageDataGenerator applies augmentation and MobileNetV2 preprocessing once.
+    x = backbone(inputs, training=False)
     x = GlobalAveragePooling2D()(x)
     x = Dropout(0.35)(x)
     outputs = Dense(number_of_classes, activation="softmax")(x)

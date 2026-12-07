@@ -475,19 +475,37 @@ async def climate_data():
 
 @app.get("/api/guide")
 async def crop_guide(crop: str = ""):
-    query = crop.lower().strip()
+    query = " ".join(crop.lower().replace("_", " ").replace("-", " ").split())
     if not query:
         raise http_error(400, "No crop specified", "INVALID_INPUT")
     try:
         content = json.loads((BACKEND_DIR / "crop_data.json").read_text(encoding="utf-8"))
     except Exception:
         raise http_error(503, "Crop guide data is unavailable.", "DATASET_UNAVAILABLE")
+
+    # Common Ethiopian and English name variations.
+    aliases = {
+        "tef": "teff",
+        "niger seed": "noug",
+        "nug": "noug",
+        "dagusa": "finger millet",
+        "baqela": "faba bean",
+        "broad bean": "faba bean",
+        "false banana": "enset",
+        "enset": "enset",
+        "garbanzo": "chickpea",
+        "chick pea": "chickpea",
+        "common bean": "haricot bean",
+    }
+    query = aliases.get(query, query)
     if query in content:
         return content[query]
     for key, value in content.items():
         if query in key or key in query:
             return value
-    raise http_error(404, "Crop not found in database", "NOT_FOUND")
+        if query in value.get("aliases", []):
+            return value
+    raise http_error(404, "Crop not found in database. Try an Ethiopian crop name such as teff, maize, sorghum, enset, coffee, chickpea, or faba bean.", "NOT_FOUND")
 
 @app.get("/api/images/list")
 async def list_images():

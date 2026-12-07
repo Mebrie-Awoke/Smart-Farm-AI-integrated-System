@@ -24,7 +24,10 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from starlette.concurrency import run_in_threadpool
 
 from services.disease_service import DiseaseModelUnavailable, ImageValidationError, predict_leaf_disease
-from services.chat_service import GroqConfigurationError, GroqServiceError, generate_groq_response
+from services.chat_service import (
+    GroqConfigurationError, GroqServiceError, generate_groq_response,
+    generate_prediction_explanation,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_DIR.parent
@@ -185,6 +188,28 @@ async def record_prediction(request: Request, kind: str, inputs: dict[str, Any],
         # Database availability must not alter a successful ML inference.
         logger.exception("Could not persist %s prediction history", kind)
 
+async def attach_ai_explanation(
+    result: dict[str, Any],
+    prediction_type: str,
+    inputs: dict[str, Any],
+) -> dict[str, Any]:
+    """Add an optional Groq explanation without making prediction depend on Groq."""
+    try:
+        result["ai_explanation"] = await generate_prediction_explanation(
+            prediction_type, result, inputs
+        )
+        result["explanation_status"] = "generated"
+    except (GroqConfigurationError, GroqServiceError) as exc:
+        logger.warning("AI explanation unavailable for %s: %s", prediction_type, str(exc))
+        result["ai_explanation"] = None
+        result["explanation_status"] = "unavailable"
+    except Exception:
+        logger.exception("Unexpected AI explanation failure for %s", prediction_type)
+        result["ai_explanation"] = None
+        result["explanation_status"] = "unavailable"
+    return result
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.models, app.state.model_status = await asyncio.to_thread(load_model_registry)
@@ -292,6 +317,7 @@ async def fertilizer(request: Request):
     try:
         result = {"prediction": str((await run_in_threadpool(model.predict, features))[0])}
         await record_prediction(request, "fertilizer", {field: data[field] for field in fields}, result)
+        await attach_ai_explanation(result, "fertilizer", {field: data[field] for field in fields})
         return result
     except Exception:
         logger.exception("Fertilizer prediction failed")
@@ -320,6 +346,7 @@ async def recommend_crop(request: Request):
         index = (await run_in_threadpool(model.predict, features))[0]
         result = {"prediction": str(encoder.inverse_transform([index])[0])}
         await record_prediction(request, "recommend-crop", {field: data[field] for field in fields}, result)
+        await attach_ai_explanation(result, "crop", {field: data[field] for field in fields})
         return result
     except Exception:
         logger.exception("Crop recommendation failed")
@@ -353,6 +380,7 @@ async def disease(request: Request, image: UploadFile | None = File(default=None
         result = await run_in_threadpool(predict_leaf_disease, uploaded, model, models.get("disease_classes", {}), models.get("disease_info", {}), models.get("disease_preprocessing", "rescale_0_1"), confidence, max_upload_bytes)
         # Do not persist uploaded image bytes, filename, or URL.
         await record_prediction(request, "disease", {"image_submitted": True}, result)
+        await attach_ai_explanation(result, "disease", {"image_submitted": True})
         return result
     except ImageValidationError as exc:
         raise http_error(400, str(exc), "INVALID_IMAGE")

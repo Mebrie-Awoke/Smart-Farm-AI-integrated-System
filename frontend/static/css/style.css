@@ -1127,3 +1127,45 @@ footer {
         scroll-behavior: auto !important;
     }
 }
+
+ 
+/* Readable SmartFarm AI chat responses */
+.chat-window .bot-message {
+    color: #111827;
+    background-color: #f3f4f6;
+}
+.chat-window .user-message { color: #ffffff; }
+.chat-response {
+    color: #111827;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.chat-response p {
+    margin: 0 0 10px;
+    color: #111827;
+    font-weight: 400;
+}
+.chat-response p:last-child { margin-bottom: 0; }
+.chat-response h4 {
+    margin: 12px 0 6px;
+    color: #111827;
+    font-size: 0.96rem;
+    line-height: 1.35;
+    font-weight: 650;
+}
+.chat-response h4:first-child { margin-top: 0; }
+.chat-response strong {
+    color: #111827;
+    font-weight: 650;
+}
+.chat-response ul,
+.chat-response ol {
+    margin: 4px 0 10px;
+    padding-left: 21px;
+    color: #111827;
+}
+.chat-response li {
+    margin: 0 0 5px;
+    padding-left: 2px;
+}

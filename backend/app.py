@@ -181,7 +181,7 @@ async def record_prediction(request: Request, kind: str, inputs: dict[str, Any],
         await collection.insert_one({
             "type": kind,
             "inputs": inputs,
-            "result": result,
+            "result": dict(result),
             "created_at": datetime.now(timezone.utc),
         })
     except Exception:

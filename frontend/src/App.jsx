@@ -28,44 +28,35 @@ function Result({state}){
  const explanation=state.data?.ai_explanation;
  const explanationUnavailable=state.data?.explanation_status!=="generated"||!explanation;
  const explanationFallback="Your prediction is ready, but the explanation service is temporarily unavailable. The prediction itself has not been affected. Please try again later.";
- const sections=explanationUnavailable?[]:String(explanation).split(/(?=Why the model returned this result:|Practical farming advice:|Important caution:)/i).map(part=>part.trim()).filter(Boolean);
- const sectionTitle=part=>{
-  const match=part.match(/^(Why the model returned this result|Practical farming advice|Important caution):\s*/i);
-  return match?{title:match[1],body:part.slice(match[0].length).trim()}:{title:"Additional information",body:part};
+ const parseSections=value=>{
+  const normalized=String(value||"").replace(/\\r/g,"").replace(/\\*\\*/g,"").trim();
+  const headingPattern=/^(Why the model returned this result|Practical farming advice|Important caution)\\s*:?\\s*$/gim;
+  const matches=[...normalized.matchAll(headingPattern)];
+  if(!matches.length)return normalized?[{title:"Analysis and guidance",body:normalized}]:[];
+  return matches.map((match,index)=>({
+   title:match[1],
+   body:normalized.slice(match.index+match[0].length,index+1<matches.length?matches[index+1].index:normalized.length).trim()
+  })).filter(section=>section.body);
  };
+ const sections=explanationUnavailable?[]:parseSections(explanation);
  const neutralPanel={backgroundColor:"#f4f7f8",color:"#263238",border:"1px solid #e2e8eb",borderRadius:10,padding:16};
+ const sectionList=()=>explanationUnavailable?<p style={{lineHeight:1.65,margin:0}}>{explanationFallback}</p>:sections.map((section,index)=><div key={index} style={{marginBottom:16}}>
+  <strong style={{display:"block",color:"#263238",marginBottom:6}}>{section.title}</strong>
+  <p style={{margin:0,lineHeight:1.7,whiteSpace:"pre-wrap",color:"#263238"}}>{section.body}</p>
+ </div>);
  return <div className="result" style={{display:"block",...neutralPanel}}>
   {state.error?<>Error: {state.error}</>:state.kind==="disease"?
    <div style={{textAlign:"left",color:"#263238"}}>
-    <h3 style={{color:"#263238",marginTop:0}}>Plant Disease Analysis</h3>
-    <p>Prediction: <strong>{state.data.prediction}</strong></p>
-    <p>Confidence: <strong>{state.data.confidence}%</strong></p>
-    {state.data.predicted_class&&<p>Top predicted class: {state.data.predicted_class}</p>}
-    <div style={{marginTop:18}}>
-     <h4 style={{color:"#263238",marginBottom:10}}>Analysis and guidance</h4>
-     {explanationUnavailable?<p>{explanationFallback}</p>:sections.map((part,index)=>{
-      const section=sectionTitle(part);
-      return <div key={index} style={{marginBottom:14}}>
-       <strong style={{display:"block",color:"#263238",marginBottom:5}}>{section.title}</strong>
-       <p style={{margin:0,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{section.body}</p>
-      </div>;
-     })}
-    </div>
-    <p style={{lineHeight:1.6}}><strong>Model guidance:</strong> {state.data.impact} {state.data.advice}</p>
-    <small style={{color:"#52616b"}}>{state.data.message} This is an AI screening result, not a confirmed diagnosis. Confirm consequential treatment decisions with a qualified local agricultural expert.</small>
+    <p style={{marginBottom:6,color:"#52616b",fontSize:".9rem"}}>Disease screening result</p>
+    <h3 style={{marginTop:0,marginBottom:12,fontSize:"1.65rem",color:"#1f2933"}}>{result.replace("___"," — ").replace(/_/g," ")}</h3>
+    <p style={{marginTop:0,marginBottom:20,color:"#52616b"}}>Model confidence: <strong style={{color:"#263238"}}>{state.data.confidence}%</strong></p>
+    <div>{sectionList()}</div>
+    <p style={{marginTop:18,marginBottom:0,fontSize:".86rem",lineHeight:1.6,color:"#52616b"}}>This result is an initial screening from the trained CNN model, not a confirmed diagnosis. Image quality and visible symptoms can affect the prediction. Have a local agricultural expert confirm the disease before choosing or applying treatment.</p>
    </div>:
    <div style={{textAlign:"left",color:"#263238"}}>
     <p style={{marginBottom:6,color:"#52616b"}}>{state.kind==="fertilizer"?"Recommended fertilizer":"Recommended crop"}</p>
     <h3 style={{marginTop:0,marginBottom:18,fontSize:"1.8rem",color:"#1f2933"}}>{result}</h3>
-    <div>
-     {explanationUnavailable?<p style={{lineHeight:1.65}}>{explanationFallback}</p>:sections.map((part,index)=>{
-      const section=sectionTitle(part);
-      return <div key={index} style={{marginBottom:16}}>
-       <strong style={{display:"block",color:"#263238",marginBottom:5}}>{section.title}</strong>
-       <p style={{margin:0,lineHeight:1.7,whiteSpace:"pre-wrap",color:"#263238"}}>{section.body}</p>
-      </div>;
-     })}
-    </div>
+    <div>{sectionList()}</div>
     <p style={{marginTop:16,marginBottom:0,fontSize:".86rem",lineHeight:1.6,color:"#52616b"}}>This recommendation is generated by the trained machine-learning model. The explanation provides additional decision support; confirm important decisions with soil testing and local agricultural guidance.</p>
    </div>}
  </div>

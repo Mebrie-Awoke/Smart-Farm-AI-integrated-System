@@ -37,7 +37,7 @@ async def generate_groq_response(message: str) -> str:
     if not api_key:
         raise GroqConfigurationError("The AI assistant is not configured.")
 
-    model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
     try:
         timeout_seconds = float(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))
         if not 2 <= timeout_seconds <= 90:

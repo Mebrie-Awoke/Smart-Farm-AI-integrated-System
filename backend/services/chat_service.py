@@ -113,3 +113,96 @@ async def generate_groq_response(message: str) -> str:
     if not isinstance(answer, str) or not answer.strip():
         raise GroqServiceError("The AI assistant returned an empty response. Please try again.")
     return answer.strip()
+
+
+PREDICTION_EXPLANATION_PROMPT = """You are the agricultural explanation engine inside SmartFarm AI.
+
+Your task is to explain an existing machine-learning prediction using only the supplied prediction and input data. You do NOT make, change, rank, or override predictions.
+
+STRICT RULES
+- The ML prediction is authoritative. Never suggest a different predicted crop, fertilizer, or disease.
+- Explain that the model selected the result from its learned classes. Do not claim to know exact feature importance, causal reasoning, or internal model logic; no feature-attribution data is provided.
+- Use the actual supplied input values where they help explain the context. Do not invent missing measurements, units, soil-test interpretations, weather forecasts, local conditions, or product properties.
+- For fertilizer recommendations, do not invent application rates, schedules, or product nutrient grades. Ask the farmer to confirm requirements with a soil test, product label, or local agricultural extension expert.
+- For disease results, you have NOT seen the uploaded image. Only interpret the classifier's label, confidence, and supplied model guidance. Treat low-confidence or "Uncertain" results as inconclusive.
+- Do not guarantee yield, crop suitability, disease diagnosis, or treatment success.
+- Be practical, clear, respectful, and concise. Tailor advice to the supplied crop and conditions without assuming a country or region.
+- If the supplied data is insufficient for a specific conclusion, say so plainly.
+
+FORMAT
+Return plain text with exactly these three short sections:
+Why the model returned this result:
+Practical farming advice:
+Important caution:
+Keep the complete response under 170 words.
+"""
+
+
+async def generate_prediction_explanation(
+    prediction_type: str,
+    prediction: dict,
+    inputs: dict,
+) -> str:
+    """Generate a contextual explanation without changing the ML prediction."""
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise GroqConfigurationError("The AI explanation service is not configured.")
+
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+    try:
+        timeout_seconds = float(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))
+        if not 2 <= timeout_seconds <= 90:
+            raise ValueError
+    except ValueError as exc:
+        raise GroqConfigurationError("GROQ_TIMEOUT_SECONDS must be between 2 and 90.") from exc
+
+    user_context = {
+        "prediction_type": prediction_type,
+        "machine_learning_prediction": prediction,
+        "farmer_inputs": inputs,
+    }
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": PREDICTION_EXPLANATION_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    "Explain this completed SmartFarm ML prediction. "
+                    "Do not alter the prediction. Data:\\n"
+                    + __import__("json").dumps(user_context, ensure_ascii=False, allow_nan=False)
+                ),
+            },
+        ],
+        "temperature": 0.2,
+        "max_tokens": 450,
+    }
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+            response = await client.post(GROQ_API_URL, headers=headers, json=payload)
+            response.raise_for_status()
+            result = response.json()
+    except httpx.TimeoutException as exc:
+        raise GroqServiceError("The AI explanation took too long to generate.") from exc
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status == 429:
+            message_text = "The AI explanation service is busy."
+        elif status in (401, 403):
+            message_text = "The AI explanation service configuration needs attention."
+        else:
+            message_text = "The AI explanation service is temporarily unavailable."
+        raise GroqServiceError(message_text) from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise GroqServiceError("The AI explanation service is temporarily unavailable.") from exc
+
+    try:
+        answer = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise GroqServiceError("The AI explanation service returned an invalid response.") from exc
+
+    if not isinstance(answer, str) or not answer.strip():
+        raise GroqServiceError("The AI explanation service returned an empty response.")
+    return answer.strip()

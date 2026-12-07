@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 
 import httpx
 
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+logger = logging.getLogger("smartfarm.groq")
 
 SYSTEM_PROMPT = """You are SmartFarm AI, the official intelligent agricultural assistant of the SmartFarm AI platform.
 
@@ -189,6 +191,15 @@ async def generate_prediction_explanation(
         raise GroqServiceError("The AI explanation took too long to generate.") from exc
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
+        try:
+            upstream_detail = exc.response.json().get("error", {}).get("message", "")
+        except (ValueError, AttributeError, TypeError):
+            upstream_detail = ""
+        logger.warning(
+            "Groq prediction explanation request failed (HTTP %s): %s",
+            status,
+            str(upstream_detail)[:300] or "No upstream error detail supplied",
+        )
         if status == 429:
             message_text = "The AI explanation service is busy."
         elif status in (401, 403):

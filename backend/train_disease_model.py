@@ -235,8 +235,14 @@ def main():
         loss="categorical_crossentropy",
         metrics=["accuracy"],
     )
+    # Keep the best checkpoint from either phase: fine-tuning must beat the
+    # head-only validation loss before it can replace the saved checkpoint.
+    best_head_val_loss = min(head_history.history.get("val_loss", [float("inf")]))
     fine_tune_callbacks = [
-        ModelCheckpoint(str(checkpoint), monitor="val_loss", save_best_only=True, verbose=1),
+        ModelCheckpoint(
+            str(checkpoint), monitor="val_loss", save_best_only=True,
+            initial_value_threshold=best_head_val_loss, verbose=1,
+        ),
         EarlyStopping(monitor="val_loss", patience=4, restore_best_weights=True, verbose=1),
         ReduceLROnPlateau(monitor="val_loss", factor=0.2, patience=2, min_lr=1e-7, verbose=1),
     ]

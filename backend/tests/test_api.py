@@ -182,7 +182,7 @@ class SmartFarmApiTests(unittest.TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"prediction": "rice"})
+        self.assertEqual(response.json()["prediction"], "rice")
         self.assertEqual(model.features, [[90, 42, 43, 6.5, 20.8, 82, 202.9]])
 
         missing_ph = self.client.post("/api/predict/recommend-crop", json={
@@ -190,6 +190,45 @@ class SmartFarmApiTests(unittest.TestCase):
             "humidity": 82, "rainfall": 202.9,
         })
         self.assertEqual(missing_ph.status_code, 400)
+
+    def test_crop_prediction_includes_groq_explanation_without_changing_prediction(self):
+        self.models["crop_recommendation"] = FakePredictionModel(0)
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
+        with patch.object(
+            smartfarm, "generate_prediction_explanation",
+            new=AsyncMock(return_value="Why the model returned this result:\nThe submitted field values were evaluated."),
+        ) as explain:
+            response = self.client.post("/api/predict/recommend-crop", json={
+                "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+                "humidity": 82, "ph": 6.5, "rainfall": 202.9,
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["prediction"], "rice")
+        self.assertEqual(response.json()["explanation_status"], "generated")
+        self.assertIn("submitted field values", response.json()["ai_explanation"])
+        explain.assert_awaited_once()
+        self.assertEqual(explain.await_args.args[0], "crop")
+        self.assertEqual(explain.await_args.args[1]["prediction"], "rice")
+        self.assertEqual(explain.await_args.args[2]["N"], 90)
+
+    def test_crop_prediction_survives_groq_explanation_failure(self):
+        from services.chat_service import GroqServiceError
+        self.models["crop_recommendation"] = FakePredictionModel(0)
+        self.models["recommendation_encoder"] = FakeRecommendationEncoder()
+        with patch.object(
+            smartfarm, "generate_prediction_explanation",
+            new=AsyncMock(side_effect=GroqServiceError("Groq unavailable")),
+        ):
+            response = self.client.post("/api/predict/recommend-crop", json={
+                "N": 90, "P": 42, "K": 43, "temperature": 20.8,
+                "humidity": 82, "ph": 6.5, "rainfall": 202.9,
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["prediction"], "rice")
+        self.assertEqual(response.json()["explanation_status"], "unavailable")
+        self.assertIsNone(response.json()["ai_explanation"])
 
     def test_crop_prediction_persists_inputs_result_and_utc_timestamp(self):
         model = FakePredictionModel(0)

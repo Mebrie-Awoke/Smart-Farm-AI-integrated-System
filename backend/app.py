@@ -249,7 +249,24 @@ async def health(request: Request):
     status = request.app.state.model_status
     needed = ("fertilizer", "crop_recommendation", "soil_encoder", "crop_encoder", "recommendation_encoder", "tabular_metadata", "disease_detection")
     ready = all(status.get(key, {}).get("available", False) for key in needed)
-    return {"status": "ready" if ready else "degraded", "models": status, "database": request.app.state.database_status}
+    groq_key_configured = bool(os.getenv("GROQ_API_KEY", "").strip())
+    try:
+        groq_timeout = float(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))
+        groq_timeout_valid = 2 <= groq_timeout <= 90
+    except ValueError:
+        groq_timeout_valid = False
+    assistant_status = {
+        "configured": groq_key_configured and groq_timeout_valid,
+        "api_key_configured": groq_key_configured,
+        "timeout_valid": groq_timeout_valid,
+        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile",
+    }
+    return {
+        "status": "ready" if ready else "degraded",
+        "models": status,
+        "database": request.app.state.database_status,
+        "assistant": assistant_status,
+    }
 
 @app.post("/api/predict/fertilizer")
 async def fertilizer(request: Request):

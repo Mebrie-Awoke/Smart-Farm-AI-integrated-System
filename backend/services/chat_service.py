@@ -1,6 +1,7 @@
 """Groq-powered agricultural assistant service."""
 from __future__ import annotations
 
+import json
 import os
 
 import httpx
@@ -170,7 +171,7 @@ async def generate_prediction_explanation(
                 "content": (
                     "Explain this completed SmartFarm ML prediction. "
                     "Do not alter the prediction. Data:\\n"
-                    + __import__("json").dumps(user_context, ensure_ascii=False, allow_nan=False)
+                    + json.dumps(user_context, ensure_ascii=False, allow_nan=False)
                 ),
             },
         ],
